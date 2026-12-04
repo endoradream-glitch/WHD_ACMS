@@ -34,7 +34,8 @@ def test_settings_require_owner(client):
 def test_saved_key_is_hidden_and_removable(client):
     h = login(client)
     r = client.post("/api/owner/settings", json={"gemini_api_key": "AIzaSECRETKEY9876"}, headers=h)
-    assert r.json()["saved_keys"] == {"gemini_api_key": "…9876"}
+    assert r.json()["saved_keys"] == {"gemini_api_key": True}
+    assert "9876" not in client.get("/api/voices", headers=h).text
     assert "AIzaSECRETKEY9876" not in client.get("/api/voices", headers=h).text
     assert client.get("/api/voices").json()["settings"]["saved_keys"] == {}
     assert client.get("/api/voices", headers=h).json()["configured"]["gemini"] is True

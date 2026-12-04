@@ -124,5 +124,5 @@ def public_view(owner: bool) -> dict:
         "saved_keys": {},
     }
     if owner:
-        view["saved_keys"] = {f: "…" + s[f][-4:] for f in KEY_FIELDS if s.get(f)}
+        view["saved_keys"] = {f: True for f in KEY_FIELDS if s.get(f)}  # never echo any part of a key
     return view

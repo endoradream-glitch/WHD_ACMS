@@ -2,68 +2,73 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#01091f">
+<meta name="theme-color" content="#006a4e">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wahid Bangla Voice</title>
-<link rel="icon" href="/static/favicon-32.png?v=2" type="image/png" sizes="32x32">
+<link rel="icon" href="/static/logo-flag.svg?v=3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  /* Colours taken from the logo: deep navy, gold, red and silver-white. */
-  :root { --bg:#01091f; --bg2:#16213e; --card:#16213e; --field:#01102e; --ink:#f1f1f1; --muted:#b9bfd0;
-          --line:rgba(233,184,60,.28); --gold:#e9b83c; --gold2:#ebd57a; --goldDeep:#ad7836;
-          --red:#e71010; --red2:#801f04; --warn:#fbee88; }
+  /* Bangladesh flag: green #006a4e, red #f42a41, on white. */
+  :root { --green:#006a4e; --green2:#004d38; --greenSoft:#e6f2ee; --red:#f42a41; --red2:#c81d31;
+          --bg:#f5f8f6; --card:#ffffff; --ink:#14241e; --muted:#5d6f67; --line:#d5e3dc; --field:#fbfdfc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#08140f; --card:#0f1f18; --ink:#e9f2ee; --muted:#9db3a9; --line:#1f3a2e; --field:#0b1812; --greenSoft:#0f2a20; }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; color:var(--ink); font:16px/1.6 Inter, "Noto Sans Bengali", system-ui, sans-serif;
-         background: radial-gradient(1200px 600px at 50% -10%, var(--bg2), var(--bg) 70%) fixed, var(--bg); }
-  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 1.6rem; margin: 0; line-height: 1.2; }
-  .brand { text-align: center; margin-bottom: 8px; }
-  .brand img { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 8px 24px rgba(0,0,0,.45)); }
-  .brand .bn { color: var(--gold); font-family: "Noto Sans Bengali", sans-serif; font-weight: 600; font-size: 1.2rem; margin-top: 2px; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .sub { color: var(--muted); margin: 0 0 24px; text-align: center; }
-  section { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--gold);
-            border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-  h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--gold2); }
-  h2 span { color: var(--muted); font-weight: 400; font-size: .9rem; }
-  textarea, input, select { width: 100%; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(233,184,60,.25); }
-  textarea::placeholder, input::placeholder { color: #7380a8; }
-  select option { background: var(--field); }
-  textarea { min-height: 140px; resize: vertical; font-family: "Noto Sans Bengali", Inter, sans-serif; font-size: 1.05rem; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 Inter, "Noto Sans Bengali", system-ui, sans-serif; }
+  .bar { background: var(--green); color:#fff; border-bottom: 4px solid var(--red); }
+  .bar-in { max-width: 1100px; margin: 0 auto; padding: 10px 16px; display:flex; align-items:center; gap:12px; }
+  .bar img { width: 40px; height: 40px; flex:none; box-shadow: 0 0 0 2px rgba(255,255,255,.85); border-radius: 10px; }
+  .bar h1 { font-size: 1.15rem; margin:0; line-height:1.2; font-weight:700; letter-spacing:.2px; }
+  .bar .bn { font-family:"Noto Sans Bengali", sans-serif; font-size:.85rem; opacity:.9; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid section { margin-bottom: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  h2 { font-size: .95rem; margin: 0 0 8px; color: var(--green); }
+  @media (prefers-color-scheme: dark) { h2 { color: #3fbf8f; } }
+  h2 span { color: var(--muted); font-weight: 400; font-size: .85rem; }
+  .sub, .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  textarea, input, select { width: 100%; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(0,106,78,.18); }
+  textarea { height: 150px; resize: vertical; font-family: "Noto Sans Bengali", Inter, sans-serif; font-size: 1rem; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
-  label { font-size: .85rem; color: var(--muted); display: block; margin-bottom: 4px; }
-  button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; margin-top: 12px;
-           color: #fff; background: linear-gradient(180deg, var(--red), var(--red2)); box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(231,16,16,.35); }
-  button:hover { filter: brightness(1.08); }
+  label { font-size: .8rem; color: var(--muted); display: block; margin-bottom: 3px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; margin-top: 10px; color:#fff; background: var(--green); }
+  button:hover { background: var(--green2); }
   button:disabled { opacity: .5; cursor: progress; }
-  button.ghost { background: transparent; color: var(--gold2); box-shadow: inset 0 0 0 1.5px var(--gold); }
-  #genBtn { font-size: 1.05rem; padding: 12px 28px; }
-  .warn { color: var(--warn); font-size: .9rem; margin: 8px 0 0; padding-left: 18px; }
-  .status { color: var(--muted); font-size: .9rem; margin-top: 8px; min-height: 1.4em; }
-  .inuse { margin-top: 10px; font-size: .9rem; color: var(--muted); }
-  .inuse b { color: var(--gold2); }
-  audio { width: 100%; margin-top: 12px; }
+  #genBtn { background: var(--red); font-size: 1rem; padding: 10px 22px; }
+  #genBtn:hover { background: var(--red2); }
+  button.ghost { background: transparent; color: var(--green); box-shadow: inset 0 0 0 1.5px var(--green); }
+  button.ghost.danger { color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
+  .warn { color: var(--red2); font-size: .85rem; margin: 6px 0 0; padding-left: 18px; }
+  .status { color: var(--muted); font-size: .88rem; margin-top: 6px; min-height: 1.3em; }
+  .inuse { margin-top: 8px; font-size: .85rem; color: var(--muted); }
+  .inuse b { color: var(--ink); }
+  audio { width: 100%; margin-top: 10px; }
   summary { cursor: pointer; }
-  .hint { color: var(--muted); font-size: .9rem; }
-  .saved { color: var(--gold2); font-weight: 600; }
+  summary h2 { margin: 0; }
+  .hint { color: var(--muted); font-size: .85rem; }
+  .pill { display:inline-flex; align-items:center; gap:6px; background: var(--greenSoft); color: var(--green); font-weight:600; border-radius: 999px; padding: 6px 12px; font-size:.9rem; }
+  @media (prefers-color-scheme: dark) { .pill { color:#3fbf8f; } }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .btns button { margin-top: 8px; }
-  a { color: var(--gold2); }
+  a { color: var(--green); }
 </style>
 </head>
 <body>
+<div class="bar"><div class="bar-in">
+  <img src="/static/logo-flag.svg?v=3" alt="">
+  <div><h1>Wahid Bangla Voice</h1><div class="bn">ওয়াহিদ বাংলা ভয়েস</div></div>
+</div></div>
 <main>
-  <header class="brand">
-    <img src="/static/logo.webp?v=2" alt="Wahid Bangla Voice" width="840" height="343">
-    <h1 class="sr">Wahid Bangla Voice</h1>
-    <div class="bn">ওয়াহিদ বাংলা ভয়েস</div>
-  </header>
   <p class="sub">Paste your script, check the pronunciation script, pick a voice, and download a finished MP3.</p>
 
+  <div class="grid">
   <section>
     <h2>1. Your text <span>(যেমন লিখেছেন)</span></h2>
     <textarea id="raw" placeholder="এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন বা পেস্ট করুন…"></textarea>
@@ -75,6 +80,7 @@
     <textarea id="script" placeholder="Click “Make pronunciation script” and the spoken version appears here."></textarea>
     <ul id="warnings" class="warn"></ul>
   </section>
+  </div>
 
   <section>
     <h2>3. Voice</h2>
@@ -102,12 +108,18 @@
       </div>
       <div id="signedIn" hidden>
         <p class="hint">Signed in as the owner on this browser. Saved keys stay on the server and are only used when you are signed in.</p>
-        <label for="gemKey">Gemini API key <span id="gemSaved" class="saved"></span></label>
-        <input id="gemKey" type="password" autocomplete="off" placeholder="Paste a key from aistudio.google.com/apikey">
-        <div class="btns">
-          <button id="saveKeyBtn">Save key</button>
-          <button id="testKeyBtn" class="ghost">Test saved key</button>
-          <button id="removeKeyBtn" class="ghost">Remove key</button>
+        <div id="keySaved" hidden>
+          <span class="pill">✓ Gemini key saved</span>
+          <div class="btns">
+            <button id="replaceKeyBtn" class="ghost">Replace key</button>
+            <button id="testKeyBtn" class="ghost">Test key</button>
+            <button id="removeKeyBtn" class="ghost danger">Remove key</button>
+          </div>
+        </div>
+        <div id="keyEntry">
+          <label for="gemKey">Gemini API key</label>
+          <input id="gemKey" type="password" autocomplete="off" placeholder="Paste a key from aistudio.google.com/apikey">
+          <div class="btns"><button id="saveKeyBtn">Save key</button><button id="cancelKeyBtn" class="ghost" hidden>Cancel</button></div>
         </div>
         <div class="btns" style="margin-top:8px">
           <button id="saveDefaultsBtn" class="ghost">Save current voice and style as default</button>
@@ -157,10 +169,12 @@ function renderSettings(st) {
   $("loginHint").textContent = st.owner_set
     ? "Sign in with your owner password to use your saved key on this browser."
     : "First time: choose an owner password (6+ characters). Only someone with it can use or change your saved key.";
-  const g = st.saved_keys.gemini_api_key;
-  $("gemSaved").textContent = g ? `saved (${g})` : "";
-  $("gemKey").placeholder = g ? "Paste a new key to replace the saved one" : "Paste a key from aistudio.google.com/apikey";
-  $("keyBox").hidden = !!g;
+  const g = !!st.saved_keys.gemini_api_key;
+  $("keySaved").hidden = !g;
+  $("keyEntry").hidden = g;
+  $("cancelKeyBtn").hidden = !g;
+  $("gemKey").value = "";
+  $("keyBox").hidden = g;
 }
 
 async function api(path, body) {
@@ -191,6 +205,8 @@ $("saveKeyBtn").onclick = () => settingsAction(async () => {
   $("gemKey").value = "";
   return "Key tested and saved: Gemini answered with audio.";
 });
+$("replaceKeyBtn").onclick = () => { $("keySaved").hidden = true; $("keyEntry").hidden = false; $("gemKey").focus(); };
+$("cancelKeyBtn").onclick = () => { $("keySaved").hidden = false; $("keyEntry").hidden = true; $("gemKey").value = ""; };
 $("testKeyBtn").onclick = () => settingsAction(async () => {
   await api("/api/owner/test", { provider: "gemini" });
   return "The saved key works.";
