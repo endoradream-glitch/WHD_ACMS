@@ -1,8 +1,10 @@
 """Join synthesized chunks into one mastered voice-over file with ffmpeg."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 # Broadcast/YouTube-friendly loudness: -16 LUFS integrated, -1.5 dBTP peak.
@@ -11,7 +13,20 @@ LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11"
 VOICE_EQ = "highpass=f=70,equalizer=f=6500:t=q:w=2:g=-1.5"
 
 
+@lru_cache(maxsize=1)
+def ffmpeg_exe() -> str:
+    """System ffmpeg if present, else the static build bundled by imageio-ffmpeg."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
 def _run(args: list[str]) -> None:
+    if args and args[0] == "ffmpeg":
+        args = [ffmpeg_exe(), *args[1:]]
     proc = subprocess.run(args, capture_output=True)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.decode(errors="replace")[-800:])
