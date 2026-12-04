@@ -110,6 +110,25 @@ def update(keys: dict[str, str | None], defaults: dict | None) -> None:
         save(s)
 
 
+def month_key() -> str:
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m")
+
+
+def add_usage(tier: str, chars: int) -> None:
+    with _lock:
+        s = load()
+        usage = s.setdefault("usage", {})
+        m = month_key()
+        usage = s["usage"] = {m: usage.get(m, {})}  # keep only the current month
+        usage[m][tier] = usage[m].get(tier, 0) + chars
+        save(s)
+
+
+def usage_this_month() -> dict:
+    return load().get("usage", {}).get(month_key(), {})
+
+
 def saved_key(provider: str) -> str | None:
     field = PROVIDER_KEY.get(provider)
     return load().get(field) if field else None

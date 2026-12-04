@@ -79,3 +79,15 @@ def test_test_endpoint_accepts_candidate_key(client, monkeypatch):
     monkeypatch.setattr(synth, "synthesize_chunk", lambda p, t, v, s=None, k=None: seen.append(k) or b"RIFF")
     assert client.post("/api/owner/test", json={"provider": "gemini", "api_key": "AIzaNEW"}, headers=h).status_code == 200
     assert seen == ["AIzaNEW"] and settings.saved_key("gemini") is None
+
+
+def test_usage_counts_google_characters(client, monkeypatch):
+    h = login(client)
+    monkeypatch.setattr(synth, "synthesize_chunk", lambda *a, **k: b"RIFF")
+    monkeypatch.setattr(main, "assemble", lambda chunks, fmt="mp3": b"ID3")
+    body = {"script": "আমি ভাত খাই।", "provider": "google_cloud", "voice": "bn-IN-Chirp3-HD-Achird"}
+    assert client.post("/api/synthesize", json=body).status_code == 200
+    u = client.get("/api/usage", headers=h).json()["tiers"]
+    assert u["chirp3"] == {"used": len("আমি ভাত খাই।"), "limit": 1_000_000}
+    assert u["standard_wavenet"]["used"] == 0
+    assert client.get("/api/usage").status_code == 401

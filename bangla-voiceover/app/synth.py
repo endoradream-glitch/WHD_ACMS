@@ -42,10 +42,15 @@ VOICES = [
     Voice("gemini", "Charon", "Gemini · Charon (male, informative)", "bn-BD via style prompt"),
     Voice("gemini", "Zephyr", "Gemini · Zephyr (female, bright)", "bn-BD via style prompt"),
     Voice("gemini", "Puck", "Gemini · Puck (male, upbeat)", "bn-BD via style prompt"),
-    Voice("google_cloud", "bn-IN-Chirp3-HD-Achernar", "Google Chirp 3 HD · Achernar (female)", "bn-IN (Kolkata)"),
-    Voice("google_cloud", "bn-IN-Chirp3-HD-Achird", "Google Chirp 3 HD · Achird (male)", "bn-IN (Kolkata)"),
-    Voice("google_cloud", "bn-IN-Wavenet-A", "Google WaveNet A (female)", "bn-IN (Kolkata)"),
-    Voice("google_cloud", "bn-IN-Wavenet-B", "Google WaveNet B (male)", "bn-IN (Kolkata)"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Achird", "Google Chirp 3 HD · Achird (male)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Charon", "Google Chirp 3 HD · Charon (male)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Fenrir", "Google Chirp 3 HD · Fenrir (male)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Puck", "Google Chirp 3 HD · Puck (male)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Achernar", "Google Chirp 3 HD · Achernar (female)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Kore", "Google Chirp 3 HD · Kore (female)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Leda", "Google Chirp 3 HD · Leda (female)", "bn-IN, ~50 min/day free"),
+    Voice("google_cloud", "bn-IN-Wavenet-A", "Google WaveNet A (female)", "bn-IN, ~200 min/day free"),
+    Voice("google_cloud", "bn-IN-Wavenet-B", "Google WaveNet B (male)", "bn-IN, ~200 min/day free"),
     Voice("azure", "bn-BD-NabanitaNeural", "Azure · Nabanita (female)", "bn-BD (Bangladesh)"),
     Voice("azure", "bn-BD-PradeepNeural", "Azure · Pradeep (male)", "bn-BD (Bangladesh)"),
 ]
@@ -87,12 +92,23 @@ def _find_audio_b64(obj) -> str | None:
 
 def _api_message(r: httpx.Response) -> str:
     """The human-readable part of a Google API error."""
+    if r.status_code == 429:
+        return ("free quota used up for now. Gemini's daily allowance resets at midnight "
+                "Pacific time (2 PM in Bangladesh). Switch to a Google Chirp 3 HD voice or wait.")
     try:
         data = r.json()
         data = data[0] if isinstance(data, list) else data
         return data["error"]["message"]
     except Exception:
         return r.text[:300]
+
+
+# Monthly free allowances published on cloud.google.com/text-to-speech/pricing.
+FREE_TIERS = {"chirp3": 1_000_000, "standard_wavenet": 4_000_000}
+
+
+def google_tier(voice: str) -> str:
+    return "chirp3" if "Chirp3" in voice else "standard_wavenet"
 
 
 def gemini(text: str, voice: str, style: str | None, api_key: str | None,
@@ -148,7 +164,7 @@ def google_cloud(text: str, voice: str, style: str | None, api_key: str | None) 
         timeout=TIMEOUT,
     )
     if r.status_code != 200:
-        raise SynthesisError(f"Cloud TTS {r.status_code}: {r.text[:500]}")
+        raise SynthesisError(f"Cloud TTS {r.status_code}: {_api_message(r)}")
     return base64.b64decode(r.json()["audioContent"])
 
 

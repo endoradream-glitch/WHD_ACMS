@@ -83,6 +83,17 @@ def voices(x_owner_token: str | None = Header(default=None)):
     }
 
 
+@app.get("/api/usage")
+def usage(x_owner_token: str | None = Header(default=None)):
+    """Characters this app has sent to Google this month, against the free allowance."""
+    _require_owner(x_owner_token)
+    used = settings.usage_this_month()
+    return {
+        "month": settings.month_key(),
+        "tiers": {t: {"used": used.get(t, 0), "limit": lim} for t, lim in synth.FREE_TIERS.items()},
+    }
+
+
 @app.post("/api/owner/login")
 def owner_login(body: LoginIn):
     """First call sets the owner password; later calls check it."""
@@ -142,10 +153,12 @@ def api_synthesize(body: SynthIn, x_owner_token: str | None = Header(default=Non
         return synth.synthesize_chunk(body.provider, text, body.voice, body.style, key)
 
     try:
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        with ThreadPoolExecutor(max_workers=1 if body.provider == "gemini" else 3) as pool:
             audio = list(pool.map(one, chunks))
     except synth.SynthesisError as e:
         raise HTTPException(502, str(e)) from e
+    if body.provider == "google_cloud":
+        settings.add_usage(synth.google_tier(body.voice), sum(len(c) for c in chunks))
     out = assemble(audio, fmt=body.format)
     media = "audio/mpeg" if body.format == "mp3" else "audio/wav"
     return Response(out, media_type=media,

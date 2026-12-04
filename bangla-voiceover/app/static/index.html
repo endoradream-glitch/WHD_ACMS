@@ -76,6 +76,8 @@
   .back { background: transparent; color: var(--muted); padding: 6px 0; margin-top: 6px; font-weight:500; }
   .back:hover { background: transparent; color: var(--ink); }
   .field { margin-top: 10px; }
+  .keyrow { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+  .keyrow button { margin:0; padding:5px 12px; }
 </style>
 </head>
 <body>
@@ -129,17 +131,17 @@
         <button class="back" data-back>← Back</button>
       </div>
       <div class="step" id="stepKey" hidden>
-        <p class="hint">Paste your Gemini API key from aistudio.google.com/apikey. It is tested, then stored on the server and never shown again.</p>
-        <div class="field"><label for="gemKey">Gemini API key</label><input id="gemKey" type="password" autocomplete="off"></div>
-        <button id="saveKeyBtn">Save key and continue</button>
+        <p class="hint">Add one or both keys. Each is tested, then stored on the server and never shown again.</p>
+        <div class="field"><label for="gcKey">Google Cloud Text-to-Speech key <b>(best free allowance: about 50 minutes a day)</b></label><input id="gcKey" type="password" autocomplete="off"></div>
+        <div class="field"><label for="gemKey">Gemini key (small free daily limit)</label><input id="gemKey" type="password" autocomplete="off"></div>
+        <button id="saveKeyBtn">Save and continue</button>
         <button class="back" id="keyBack">← Back</button>
       </div>
       <div class="step" id="stepManage" hidden>
-        <span class="pill">✓ Gemini key saved</span>
+        <div id="savedList"></div>
         <div class="btns">
           <button id="useBtn">Continue</button>
-          <button id="replaceKeyBtn" class="ghost">Replace key</button>
-          <button id="removeKeyBtn" class="ghost danger">Remove key</button>
+          <button id="replaceKeyBtn" class="ghost">Add or replace a key</button>
           <button id="logoutBtn" class="ghost">Sign out</button>
         </div>
       </div>
@@ -152,6 +154,9 @@
 const $ = (id) => document.getElementById(id);
 const API = window.VOICEOVER_API || "";
 let voices = [], configured = {}, st = {}, defaultStyle = "";
+const hasKey = () => !!(st.saved_keys && (st.saved_keys.gemini_api_key || st.saved_keys.google_tts_api_key));
+const CHARS_PER_MIN = 650;  // Bangla narration runs about this many characters per minute of audio
+const fmt = (n) => n.toLocaleString("en-US");
 
 const store = {
   get(k) { try { return localStorage.getItem("wbv:" + k); } catch { return null; } },
@@ -177,10 +182,32 @@ async function loadVoices() {
   $("voice").innerHTML = voices.map((v, i) => `<option value="${i}">${v.label} — ${v.accent}</option>`).join("");
   const want = store.get("voice") || (st.defaults.provider && `${st.defaults.provider}:${st.defaults.voice}`);
   const idx = voices.findIndex(v => `${v.provider}:${v.voice}` === want);
-  $("voice").value = idx >= 0 ? idx : (voices.findIndex(v => v.provider === "gemini") >= 0 && st.is_owner ? voices.findIndex(v => v.provider === "gemini") : 0);
+  $("voice").value = idx >= 0 ? idx : bestIndex();
   $("style").value = store.get("style") || st.defaults.style || defaultStyle;
-  $("modeBtn").textContent = st.is_owner && st.saved_keys.gemini_api_key ? "🔑 Pro voices" : "Free voice";
+  $("modeBtn").textContent = st.is_owner && hasKey() ? "🔑 Pro voices" : "Free voice";
   showVoice();
+}
+
+function bestIndex() {
+  if (!st.is_owner) return 0;
+  for (const p of ["google_cloud", "gemini"]) { const i = voices.findIndex(v => v.provider === p); if (i >= 0) return i; }
+  return 0;
+}
+
+async function showAllowance(v) {
+  const el = $("allowance");
+  if (v.provider === "mms") { el.textContent = "Free allowance: no limit."; return; }
+  if (v.provider === "gemini") { el.textContent = "Free allowance: set by Google and small. Resets daily at 2 PM Bangladesh time."; return; }
+  if (v.provider !== "google_cloud" || !st.is_owner) { el.textContent = ""; return; }
+  try {
+    const r = await fetch(API + "/api/usage", { headers: authHeaders() });
+    const d = await r.json();
+    const t = d.tiers[v.voice.includes("Chirp3") ? "chirp3" : "standard_wavenet"];
+    const left = Math.max(0, t.limit - t.used);
+    const now = new Date(), daysLeft = new Date(now.getUTCFullYear(), now.getUTCMonth() + 1, 0).getDate() - now.getUTCDate() + 1;
+    const mins = left / CHARS_PER_MIN;
+    el.textContent = `Free this month: ${fmt(left)} of ${fmt(t.limit)} characters left, about ${fmt(Math.round(mins))} minutes of voice (roughly ${fmt(Math.round(mins / daysLeft))} a day for the rest of the month). Counted by this app only.`;
+  } catch { el.textContent = ""; }
 }
 
 function showVoice() {
@@ -191,10 +218,11 @@ function showVoice() {
   const notes = {
     mms: "Free voice (Meta MMS, non-commercial licence). The first run can take up to a minute.",
     gemini: "Professional Gemini voice. Write how it should sound in Delivery style.",
-    google_cloud: "Kolkata (bn-IN) accent.",
+    google_cloud: "Google Cloud voice, Kolkata (bn-IN) accent.",
     azure: "Bangladeshi newsreader voice.",
   };
-  $("inuse").innerHTML = `Voice in use: <b>${v.label}</b>. ${notes[v.provider] || ""}`;
+  $("inuse").innerHTML = `Voice in use: <b>${v.label}</b>. ${notes[v.provider] || ""} <span id="allowance"></span>`;
+  showAllowance(v);
   if (st.is_owner) api("/api/owner/settings", { defaults: { provider: v.provider, voice: v.voice, style: $("style").value } }).catch(() => {});
 }
 
@@ -206,7 +234,7 @@ function step(name) {
   if (f) setTimeout(() => $(f).focus(), 50);
 }
 function openModal(name) { $("veil").hidden = false; step(name); }
-function closeModal() { $("veil").hidden = true; $("pw").value = $("pw2").value = $("gemKey").value = ""; }
+function closeModal() { $("veil").hidden = true; $("pw").value = $("pw2").value = $("gemKey").value = $("gcKey").value = ""; }
 async function busy(fn) {
   $("mStatus").textContent = "Working…";
   try { await fn(); } catch (e) { $("mStatus").textContent = e.message; }
@@ -218,7 +246,7 @@ $("freeBtn").onclick = () => {
   closeModal();
 };
 $("keyPathBtn").onclick = () => {
-  if (st.is_owner) return step(st.saved_keys.gemini_api_key ? "stepManage" : "stepKey");
+  if (st.is_owner) return hasKey() ? openManage() : step("stepKey");
   $("pw2Box").hidden = st.owner_set;
   $("pwHint").textContent = st.owner_set
     ? "Enter the owner password to use the saved API key."
@@ -230,34 +258,42 @@ $("pwBtn").onclick = () => busy(async () => {
   const d = await api("/api/owner/login", { password: $("pw").value });
   store.set("ownerToken", d.token);
   await loadVoices();
-  if (st.saved_keys.gemini_api_key) { await useGemini(); closeModal(); }
-  else step("stepKey");
+  if (hasKey()) { useBest(); closeModal(); } else step("stepKey");
 });
 $("saveKeyBtn").onclick = () => busy(async () => {
-  const key = $("gemKey").value.trim();
-  if (!key) throw new Error("Paste your key first.");
-  $("mStatus").textContent = "Testing the key with Gemini…";
-  await api("/api/owner/test", { provider: "gemini", api_key: key });  // a bad key is never saved
-  await api("/api/owner/settings", { gemini_api_key: key });
-  await loadVoices(); await useGemini(); closeModal();
+  const entries = [["google_cloud", "gcKey", "google_tts_api_key", "Google"], ["gemini", "gemKey", "gemini_api_key", "Gemini"]]
+    .map(([provider, id, field, name]) => ({ provider, field, name, key: $(id).value.trim() })).filter(e => e.key);
+  if (!entries.length) throw new Error("Paste at least one key.");
+  for (const e of entries) {
+    $("mStatus").textContent = `Testing the ${e.name} key…`;
+    await api("/api/owner/test", { provider: e.provider, api_key: e.key });  // a bad key is never saved
+    await api("/api/owner/settings", { [e.field]: e.key });
+  }
+  await loadVoices(); useBest(); closeModal();
 });
-$("useBtn").onclick = async () => { await useGemini(); closeModal(); };
+$("useBtn").onclick = () => { useBest(); closeModal(); };
 $("replaceKeyBtn").onclick = () => step("stepKey");
-$("keyBack").onclick = () => step(st.is_owner && st.saved_keys.gemini_api_key ? "stepManage" : "stepChoose");
-$("removeKeyBtn").onclick = () => busy(async () => {
-  await api("/api/owner/settings", { gemini_api_key: "" });
-  await loadVoices(); step("stepChoose");
-});
+$("keyBack").onclick = () => (st.is_owner && hasKey() ? openManage() : step("stepChoose"));
+function openManage() {
+  const rows = [["google_tts_api_key", "Google Cloud key"], ["gemini_api_key", "Gemini key"]]
+    .filter(([f]) => st.saved_keys[f])
+    .map(([f, n]) => `<div class="keyrow"><span class="pill">✓ ${n} saved</span><button class="ghost danger" data-remove="${f}">Remove</button></div>`);
+  $("savedList").innerHTML = rows.join("");
+  $("savedList").querySelectorAll("[data-remove]").forEach(b => b.onclick = () => busy(async () => {
+    await api("/api/owner/settings", { [b.dataset.remove]: "" });
+    await loadVoices(); hasKey() ? openManage() : step("stepChoose");
+  }));
+  step("stepManage");
+}
 $("logoutBtn").onclick = async () => { store.set("ownerToken", null); await loadVoices(); step("stepChoose"); };
 document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => step("stepChoose"));
 $("pw").onkeydown = $("pw2").onkeydown = (e) => { if (e.key === "Enter") $("pwBtn").click(); };
-$("gemKey").onkeydown = (e) => { if (e.key === "Enter") $("saveKeyBtn").click(); };
-$("modeBtn").onclick = () => openModal(st.is_owner && st.saved_keys.gemini_api_key ? "stepManage" : "stepChoose");
+$("gemKey").onkeydown = $("gcKey").onkeydown = (e) => { if (e.key === "Enter") $("saveKeyBtn").click(); };
+$("modeBtn").onclick = () => { $("veil").hidden = false; st.is_owner && hasKey() ? openManage() : step("stepChoose"); };
 
-async function useGemini() {
-  const i = voices.findIndex(v => v.provider === "gemini");
+function useBest() {
   const cur = voices[$("voice").value];
-  if (i >= 0 && (!cur || cur.provider === "mms")) { $("voice").value = i; showVoice(); }
+  if (!cur || cur.provider === "mms") { $("voice").value = bestIndex(); showVoice(); }
 }
 
 /* ---------- workflow ---------- */
@@ -288,6 +324,7 @@ async function generate() {
     $("player").src = url; $("player").hidden = false; $("player").play();
     $("dl").innerHTML = `<a href="${url}" download="voiceover.mp3">Download MP3</a>`;
     $("status").textContent = `Done, using ${v.label}.`;
+    showAllowance(v);
   } catch (e) {
     $("status").textContent = "Error: " + e.message;
   } finally { $("genBtn").disabled = false; }

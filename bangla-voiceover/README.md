@@ -6,6 +6,14 @@ Voices in the app:
 * **Free · Meta MMS Bangla** (default, no key): `facebook/mms-tts-ben` run on CPU
   through ONNX (`naklitechie/mms-tts-bn-ONNX`). CC-BY-NC 4.0, so personal and
   hobby use only. Plain, slightly robotic reading.
+* **Google Cloud Chirp 3 HD** (best free daily allowance): 1,000,000 free characters a
+  month, about 50 minutes of Bangla a day, then $30 per million. WaveNet/Standard
+  get 4,000,000 free characters a month. Both are on
+  [Google's price list](https://cloud.google.com/text-to-speech/pricing). Needs a Google
+  Cloud project with billing switched on (nothing is charged inside the free allowance;
+  set a budget alert). Kolkata (bn-IN) accent. Get a key: Cloud console → enable
+  "Cloud Text-to-Speech API" → APIs & Services → Credentials → Create API key → restrict
+  it to that API. Save it through the start-up pop-up.
 * **Gemini** (paste a Google AI Studio key in the page): the most natural option.
   In Riverborn's Oct–Nov 2026 listener test of hosted Bangla TTS
   ([dataset](https://huggingface.co/datasets/riverborn/bangla-tts-benchmark-results)),
