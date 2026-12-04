@@ -37,6 +37,7 @@ class Voice:
 # The voice catalogue shown in the UI. Gemini voices are multilingual; the
 # accent comes from the language of the text plus the style instruction.
 VOICES = [
+    Voice("mms", "mms-ben", "Free · Meta MMS Bangla (male, no key needed)", "Bangla, plain reading"),
     Voice("gemini", "Kore", "Gemini · Kore (female, firm)", "bn-BD via style prompt"),
     Voice("gemini", "Charon", "Gemini · Charon (male, informative)", "bn-BD via style prompt"),
     Voice("gemini", "Zephyr", "Gemini · Zephyr (female, bright)", "bn-BD via style prompt"),
@@ -51,7 +52,7 @@ VOICES = [
 
 # Max characters per request. Gemini keeps prosody steadier over longer
 # passages; Cloud TTS caps input at 5,000 bytes (about 1,600 Bangla chars).
-CHUNK_CHARS = {"gemini": 1200, "google_cloud": 1200, "azure": 1500}
+CHUNK_CHARS = {"mms": 200, "gemini": 1200, "google_cloud": 1200, "azure": 1500}
 
 
 def _wav_from_pcm(pcm: bytes, rate: int = 24000) -> bytes:
@@ -167,7 +168,17 @@ def azure(text: str, voice: str, style: str | None, api_key: str | None) -> byte
     return r.content
 
 
-PROVIDERS = {"gemini": gemini, "google_cloud": google_cloud, "azure": azure}
+def mms(text: str, voice: str, style: str | None, api_key: str | None) -> bytes:
+    """Keyless fallback. Non-commercial licence (CC-BY-NC 4.0)."""
+    from . import mms as mms_model
+
+    try:
+        return mms_model.synthesize(text)
+    except Exception as e:  # download or model errors
+        raise SynthesisError(f"Free MMS voice failed: {e}") from e
+
+
+PROVIDERS = {"mms": mms, "gemini": gemini, "google_cloud": google_cloud, "azure": azure}
 
 
 def synthesize_chunk(provider: str, text: str, voice: str, style: str | None = None,
@@ -179,6 +190,7 @@ def synthesize_chunk(provider: str, text: str, voice: str, style: str | None = N
 
 def available_providers() -> dict[str, bool]:
     return {
+        "mms": True,
         "gemini": bool(os.environ.get("GEMINI_API_KEY")),
         "google_cloud": bool(os.environ.get("GOOGLE_TTS_API_KEY")),
         "azure": bool(os.environ.get("AZURE_SPEECH_KEY")),

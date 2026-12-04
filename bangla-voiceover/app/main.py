@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import synth
@@ -16,7 +17,8 @@ from .normalizer import chunk_script, normalize
 STATIC = Path(__file__).parent / "static"
 MAX_CHARS = 6000
 
-app = FastAPI(title="Bangla Voiceover")
+app = FastAPI(title="Wahid Bangla Voice")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -27,8 +29,8 @@ class NormalizeIn(BaseModel):
 
 class SynthIn(BaseModel):
     script: str = Field(max_length=MAX_CHARS, description="Pronunciation script (already normalized).")
-    provider: str = "gemini"
-    voice: str = "Kore"
+    provider: str = "mms"
+    voice: str = "mms-ben"
     style: str | None = None
     api_key: str | None = Field(default=None, description="Optional BYOK key, used once and never stored.")
     format: str = "mp3"

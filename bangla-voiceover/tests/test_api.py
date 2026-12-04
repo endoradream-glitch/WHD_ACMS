@@ -34,7 +34,7 @@ def test_normalize_endpoint():
 
 def test_voices_endpoint():
     r = client.get("/api/voices")
-    assert {v["provider"] for v in r.json()["voices"]} == {"gemini", "google_cloud", "azure"}
+    assert {v["provider"] for v in r.json()["voices"]} == {"mms", "gemini", "google_cloud", "azure"}
 
 
 def test_missing_key_is_reported(monkeypatch):
