@@ -78,6 +78,10 @@
   .field { margin-top: 10px; }
   .keyrow { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
   .keyrow button { margin:0; padding:5px 12px; }
+  .lang { float:right; display:flex; border:1.5px solid var(--green); border-radius:999px; overflow:hidden; }
+  .lang button { margin:0; padding:3px 12px; border-radius:0; background:transparent; color:var(--green); font-size:.82rem; }
+  .lang button.on { background:var(--green); color:#fff; }
+  @media (prefers-color-scheme: dark) { .lang button { color:#3fbf8f; } .lang button.on { color:#fff; } }
 </style>
 </head>
 <body>
@@ -90,7 +94,8 @@
 <main>
   <div class="grid">
   <section>
-    <h2>1. Your text <span>(যেমন লিখেছেন)</span></h2>
+    <div class="lang" role="group" aria-label="Language"><button id="langBn" class="on">বাংলা</button><button id="langEn">English</button></div>
+    <h2>1. Your text <span id="rawHint">(যেমন লিখেছেন)</span></h2>
     <textarea id="raw" placeholder="এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন বা পেস্ট করুন…"></textarea>
     <button id="normBtn">Make pronunciation script</button>
   </section>
@@ -106,6 +111,7 @@
     <div class="row">
       <div><label for="voice">Voice</label><select id="voice"></select></div>
       <div id="styleBox"><label for="style">Delivery style</label><input id="style"></div>
+      <div id="speedBox"><label for="speed">Speed</label><select id="speed"><option value="-12%">Slow, storytelling</option><option value="-4%" selected>Natural narration</option><option value="+6%">Brisk, promo</option></select></div>
     </div>
     <div class="inuse" id="inuse"></div>
     <button id="genBtn">Generate voiceover</button>
@@ -120,7 +126,7 @@
     <div class="modal-top"><img src="/static/logo-flag.svg?v=3" alt=""><div><b id="mTitle">Wahid Bangla Voice</b><span class="bn">ওয়াহিদ বাংলা ভয়েস</span></div></div>
     <div class="modal-body">
       <div class="step" id="stepChoose">
-        <button class="choice" id="freeBtn">Continue without API key<small>Free Bangla voice (Meta MMS). Works right away.</small></button>
+        <button class="choice" id="freeBtn">Continue without API key<small>Free premium voices: Bangladeshi Bangla (Nabanita, Pradeep) and English. Works right away.</small></button>
         <button class="choice alt" id="keyPathBtn">Continue with API key<small>Professional Gemini voices. Password protected.</small></button>
       </div>
       <div class="step" id="stepPassword" hidden>
@@ -153,7 +159,8 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const API = window.VOICEOVER_API || "";
-let voices = [], configured = {}, st = {}, defaultStyle = "";
+let voices = [], allVoices = [], configured = {}, st = {}, defaultStyle = "";
+let lang = localStorage.getItem("wbv:lang") || "bn";
 const hasKey = () => !!(st.saved_keys && (st.saved_keys.gemini_api_key || st.saved_keys.google_tts_api_key));
 const CHARS_PER_MIN = 650;  // Bangla narration runs about this many characters per minute of audio
 const fmt = (n) => n.toLocaleString("en-US");
@@ -178,25 +185,41 @@ async function loadVoices() {
   st = data.settings; configured = data.configured; defaultStyle = data.default_style;
   if (token() && !st.is_owner) store.set("ownerToken", null);
   // Only voices that work right now are offered.
-  voices = data.voices.filter(v => configured[v.provider]);
+  allVoices = data.voices.filter(v => configured[v.provider]);
+  fillVoices();
+  $("modeBtn").textContent = st.is_owner && hasKey() ? "🔑 Pro voices" : "Free voice";
+}
+
+function fillVoices() {
+  voices = allVoices.filter(v => v.lang === lang || v.lang === "any");
   $("voice").innerHTML = voices.map((v, i) => `<option value="${i}">${v.label} — ${v.accent}</option>`).join("");
   const want = store.get("voice") || (st.defaults.provider && `${st.defaults.provider}:${st.defaults.voice}`);
   const idx = voices.findIndex(v => `${v.provider}:${v.voice}` === want);
   $("voice").value = idx >= 0 ? idx : bestIndex();
   $("style").value = store.get("style") || st.defaults.style || defaultStyle;
-  $("modeBtn").textContent = st.is_owner && hasKey() ? "🔑 Pro voices" : "Free voice";
   showVoice();
 }
 
+function setLang(l) {
+  lang = l; store.set("lang", l);
+  $("langBn").classList.toggle("on", l === "bn"); $("langEn").classList.toggle("on", l === "en");
+  $("raw").placeholder = l === "en" ? "Type or paste your English script here…" : "এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন বা পেস্ট করুন…";
+  $("rawHint").textContent = l === "en" ? "(as written)" : "(যেমন লিখেছেন)";
+  $("script").value = ""; $("warnings").innerHTML = "";
+  fillVoices();
+}
+$("langBn").onclick = () => setLang("bn");
+$("langEn").onclick = () => setLang("en");
+
 function bestIndex() {
-  if (!st.is_owner) return 0;
+  if (!st.is_owner || lang === "en") return 0;
   for (const p of ["google_cloud", "gemini"]) { const i = voices.findIndex(v => v.provider === p); if (i >= 0) return i; }
   return 0;
 }
 
 async function showAllowance(v) {
   const el = $("allowance");
-  if (v.provider === "mms") { el.textContent = "Free allowance: no limit."; return; }
+  if (v.provider === "mms" || v.provider === "edge") { el.textContent = "Free: no limit, no key."; return; }
   if (v.provider === "gemini") { el.textContent = "Free allowance: set by Google and small. Resets daily at 2 PM Bangladesh time."; return; }
   if (v.provider !== "google_cloud" || !st.is_owner) { el.textContent = ""; return; }
   try {
@@ -215,8 +238,10 @@ function showVoice() {
   if (!v) return;
   store.set("voice", `${v.provider}:${v.voice}`);
   $("styleBox").hidden = v.provider !== "gemini";
+  $("speedBox").hidden = v.provider !== "edge";
   const notes = {
-    mms: "Free voice (Meta MMS, non-commercial licence). The first run can take up to a minute.",
+    edge: "Free premium neural voice. For personal and hobby use.",
+    mms: "Basic backup voice (Meta MMS, non-commercial licence). The first run can take up to a minute.",
     gemini: "Professional Gemini voice. Write how it should sound in Delivery style.",
     google_cloud: "Google Cloud voice, Kolkata (bn-IN) accent.",
     azure: "Bangladeshi newsreader voice.",
@@ -241,7 +266,7 @@ async function busy(fn) {
 }
 
 $("freeBtn").onclick = () => {
-  const i = voices.findIndex(v => v.provider === "mms");
+  const i = voices.findIndex(v => v.provider === "edge");
   if (i >= 0) { $("voice").value = i; showVoice(); }
   closeModal();
 };
@@ -293,7 +318,7 @@ $("modeBtn").onclick = () => { $("veil").hidden = false; st.is_owner && hasKey()
 
 function useBest() {
   const cur = voices[$("voice").value];
-  if (!cur || cur.provider === "mms") { $("voice").value = bestIndex(); showVoice(); }
+  if (!cur || cur.provider === "mms" || cur.provider === "edge") { $("voice").value = bestIndex(); showVoice(); }
 }
 
 /* ---------- workflow ---------- */
@@ -301,7 +326,7 @@ async function normalizeText() {
   if (!$("raw").value.trim()) { $("script").value = ""; $("warnings").innerHTML = ""; return; }
   $("normBtn").disabled = true;
   try {
-    const r = await fetch(API + "/api/normalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("raw").value }) });
+    const r = await fetch(API + "/api/normalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("raw").value, lang }) });
     const data = await r.json();
     $("script").value = data.script;
     $("warnings").innerHTML = data.warnings.map(w => `<li>${w.replace(/</g, "&lt;")}</li>`).join("");
@@ -317,13 +342,15 @@ async function generate() {
   try {
     const r = await fetch(API + "/api/synthesize", {
       method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ script: $("script").value, provider: v.provider, voice: v.voice, style: $("style").value }),
+      body: JSON.stringify({ script: $("script").value, provider: v.provider, voice: v.voice, style: v.provider === "edge" ? $("speed").value : $("style").value }),
     });
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || r.statusText); }
     const url = URL.createObjectURL(await r.blob());
     $("player").src = url; $("player").hidden = false; $("player").play();
     $("dl").innerHTML = `<a href="${url}" download="voiceover.mp3">Download MP3</a>`;
-    $("status").textContent = `Done, using ${v.label}.`;
+    $("status").textContent = r.headers.get("X-Voice-Used") === "mms" && v.provider === "edge"
+      ? "Done, but the premium voice was unreachable, so the basic backup voice was used. Try again in a minute."
+      : `Done, using ${v.label}.`;
     showAllowance(v);
   } catch (e) {
     $("status").textContent = "Error: " + e.message;
@@ -336,6 +363,7 @@ $("style").onchange = () => { store.set("style", $("style").value); showVoice();
 $("genBtn").onclick = generate;
 
 // Signed-in owners go straight to the workflow; everyone else chooses first.
+setLang(lang);
 loadVoices().then(() => { if (!st.is_owner) openModal("stepChoose"); });
 </script>
 </body>

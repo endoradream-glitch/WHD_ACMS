@@ -26,12 +26,13 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 class NormalizeIn(BaseModel):
     text: str = Field(max_length=MAX_CHARS)
     lexicon: dict[str, str] | None = None
+    lang: str = "bn"
 
 
 class SynthIn(BaseModel):
     script: str = Field(max_length=MAX_CHARS, description="Pronunciation script (already normalized).")
-    provider: str = "mms"
-    voice: str = "mms-ben"
+    provider: str = "edge"
+    voice: str = "bn-BD-NabanitaNeural"
     style: str | None = None
     api_key: str | None = Field(default=None, description="Optional BYOK key, used once and never stored.")
     format: str = "mp3"
@@ -131,6 +132,8 @@ def owner_test(body: TestIn, x_owner_token: str | None = Header(default=None)):
 
 @app.post("/api/normalize")
 def api_normalize(body: NormalizeIn):
+    if body.lang == "en":  # English voices read normal text well as it is
+        return {"script": "\n".join(" ".join(l.split()) for l in body.text.strip().splitlines()), "warnings": []}
     r = normalize(body.text, body.lexicon)
     return {"script": r.text, "warnings": r.warnings}
 
@@ -152,14 +155,26 @@ def api_synthesize(body: SynthIn, x_owner_token: str | None = Header(default=Non
     def one(text: str) -> bytes:
         return synth.synthesize_chunk(body.provider, text, body.voice, body.style, key)
 
+    used = body.provider
     try:
         with ThreadPoolExecutor(max_workers=1 if body.provider == "gemini" else 3) as pool:
             audio = list(pool.map(one, chunks))
     except synth.SynthesisError as e:
-        raise HTTPException(502, str(e)) from e
+        # The free premium Bangla voice is an unofficial service; if it is down,
+        # fall back to the always-available MMS voice instead of failing.
+        if body.provider != "edge" or not body.voice.startswith("bn-"):
+            raise HTTPException(502, str(e)) from e
+        used = "mms"
+        try:
+            chunks = chunk_script(body.script, synth.CHUNK_CHARS["mms"])
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                audio = list(pool.map(lambda t: synth.synthesize_chunk("mms", t, "mms-ben"), chunks))
+        except synth.SynthesisError as e2:
+            raise HTTPException(502, f"{e} Backup voice also failed: {e2}") from e2
     if body.provider == "google_cloud":
         settings.add_usage(synth.google_tier(body.voice), sum(len(c) for c in chunks))
     out = assemble(audio, fmt=body.format)
     media = "audio/mpeg" if body.format == "mp3" else "audio/wav"
     return Response(out, media_type=media,
-                    headers={"Content-Disposition": f'attachment; filename="voiceover.{body.format}"'})
+                    headers={"Content-Disposition": f'attachment; filename="voiceover.{body.format}"',
+                             "X-Voice-Used": used, "Access-Control-Expose-Headers": "X-Voice-Used"})

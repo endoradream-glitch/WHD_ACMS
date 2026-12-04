@@ -244,7 +244,7 @@ def normalize(text: str, lexicon: dict[str, str] | None = None) -> Result:
 
 def split_sentences(text: str, max_chars: int = 400) -> list[str]:
     """Split on ।?! and long-sentence commas so each TTS call stays short."""
-    parts = re.split(r"(?<=[।?!])\s+|\n+", text)
+    parts = re.split(r"(?<=[।?!.])\s+|\n+", text)
     out: list[str] = []
     for p in (p.strip() for p in parts):
         if not p:

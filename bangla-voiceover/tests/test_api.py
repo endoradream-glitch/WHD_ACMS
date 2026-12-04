@@ -34,7 +34,7 @@ def test_normalize_endpoint():
 
 def test_voices_endpoint():
     r = client.get("/api/voices")
-    assert {v["provider"] for v in r.json()["voices"]} == {"mms", "gemini", "google_cloud", "azure"}
+    assert {v["provider"] for v in r.json()["voices"]} == {"edge", "mms", "gemini", "google_cloud", "azure"}
 
 
 def test_missing_key_is_reported(monkeypatch):
@@ -67,3 +67,27 @@ def test_gemini_response_parsing():
     assert synth._find_audio_b64(payload) == base64.b64encode(pcm).decode()
     legacy = {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16", "data": "QUJD"}}]}}]}
     assert synth._find_audio_b64(legacy) == "QUJD"
+
+
+def test_english_text_is_not_normalized():
+    r = client.post("/api/normalize", json={"text": "It costs $5.  Call   999.", "lang": "en"})
+    assert r.json()["script"] == "It costs $5. Call 999."
+
+
+def test_free_bangla_voice_falls_back_to_mms(monkeypatch):
+    if not shutil.which("ffmpeg"):
+        pytest.importorskip("imageio_ffmpeg")
+
+    def down(*a, **k):
+        raise synth.SynthesisError("offline")
+
+    monkeypatch.setitem(synth.PROVIDERS, "edge", down)
+    monkeypatch.setitem(synth.PROVIDERS, "mms", lambda *a, **k: tone_wav())
+    r = client.post("/api/synthesize", json={"script": "পরীক্ষা।", "provider": "edge", "voice": "bn-BD-PradeepNeural"})
+    assert r.status_code == 200 and r.headers["X-Voice-Used"] == "mms"
+
+
+def test_english_free_voice_has_no_bangla_fallback(monkeypatch):
+    monkeypatch.setitem(synth.PROVIDERS, "edge", lambda *a, **k: (_ for _ in ()).throw(synth.SynthesisError("offline")))
+    r = client.post("/api/synthesize", json={"script": "Hello.", "provider": "edge", "voice": "en-US-GuyNeural"})
+    assert r.status_code == 502

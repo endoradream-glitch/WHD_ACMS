@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import io
 import os
+import re
 import wave
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
@@ -32,16 +33,28 @@ class Voice:
     voice: str
     label: str
     accent: str
+    lang: str = "bn"
 
 
 # The voice catalogue shown in the UI. Gemini voices are multilingual; the
 # accent comes from the language of the text plus the style instruction.
 VOICES = [
-    Voice("mms", "mms-ben", "Free · Meta MMS Bangla (male, no key needed)", "Bangla, plain reading"),
-    Voice("gemini", "Kore", "Gemini · Kore (female, firm)", "bn-BD via style prompt"),
-    Voice("gemini", "Charon", "Gemini · Charon (male, informative)", "bn-BD via style prompt"),
-    Voice("gemini", "Zephyr", "Gemini · Zephyr (female, bright)", "bn-BD via style prompt"),
-    Voice("gemini", "Puck", "Gemini · Puck (male, upbeat)", "bn-BD via style prompt"),
+    Voice("edge", "bn-BD-NabanitaNeural", "Free · Nabanita (female, premium)", "Bangladeshi (bn-BD)"),
+    Voice("edge", "bn-BD-PradeepNeural", "Free · Pradeep (male, premium)", "Bangladeshi (bn-BD)"),
+    Voice("edge", "en-US-AndrewMultilingualNeural", "Free English · Andrew (male, warm)", "American English", "en"),
+    Voice("edge", "en-US-AvaMultilingualNeural", "Free English · Ava (female, expressive)", "American English", "en"),
+    Voice("edge", "en-US-BrianMultilingualNeural", "Free English · Brian (male, casual)", "American English", "en"),
+    Voice("edge", "en-US-EmmaMultilingualNeural", "Free English · Emma (female, cheerful)", "American English", "en"),
+    Voice("edge", "en-US-GuyNeural", "Free English · Guy (male, newsreader)", "American English", "en"),
+    Voice("edge", "en-GB-RyanNeural", "Free English · Ryan (male)", "British English", "en"),
+    Voice("edge", "en-GB-SoniaNeural", "Free English · Sonia (female)", "British English", "en"),
+    Voice("edge", "en-IN-PrabhatNeural", "Free English · Prabhat (male)", "South Asian English", "en"),
+    Voice("edge", "en-IN-NeerjaNeural", "Free English · Neerja (female)", "South Asian English", "en"),
+    Voice("mms", "mms-ben", "Backup · Meta MMS Bangla (basic)", "Bangla, plain reading"),
+    Voice("gemini", "Kore", "Gemini · Kore (female, firm)", "bn-BD via style prompt", "any"),
+    Voice("gemini", "Charon", "Gemini · Charon (male, informative)", "bn-BD via style prompt", "any"),
+    Voice("gemini", "Zephyr", "Gemini · Zephyr (female, bright)", "bn-BD via style prompt", "any"),
+    Voice("gemini", "Puck", "Gemini · Puck (male, upbeat)", "bn-BD via style prompt", "any"),
     Voice("google_cloud", "bn-IN-Chirp3-HD-Achird", "Google Chirp 3 HD · Achird (male)", "bn-IN, ~50 min/day free"),
     Voice("google_cloud", "bn-IN-Chirp3-HD-Charon", "Google Chirp 3 HD · Charon (male)", "bn-IN, ~50 min/day free"),
     Voice("google_cloud", "bn-IN-Chirp3-HD-Fenrir", "Google Chirp 3 HD · Fenrir (male)", "bn-IN, ~50 min/day free"),
@@ -57,7 +70,7 @@ VOICES = [
 
 # Max characters per request. Gemini keeps prosody steadier over longer
 # passages; Cloud TTS caps input at 5,000 bytes (about 1,600 Bangla chars).
-CHUNK_CHARS = {"mms": 200, "gemini": 1200, "google_cloud": 1200, "azure": 1500}
+CHUNK_CHARS = {"edge": 900, "mms": 200, "gemini": 1200, "google_cloud": 1200, "azure": 1500}
 
 
 def _wav_from_pcm(pcm: bytes, rate: int = 24000) -> bytes:
@@ -204,7 +217,31 @@ def mms(text: str, voice: str, style: str | None, api_key: str | None) -> bytes:
         raise SynthesisError(f"Free MMS voice failed: {e}") from e
 
 
-PROVIDERS = {"mms": mms, "gemini": gemini, "google_cloud": google_cloud, "azure": azure}
+def edge(text: str, voice: str, style: str | None, api_key: str | None) -> bytes:
+    """Free Microsoft neural voices (the Edge "Read aloud" service). No key needed.
+
+    Unofficial service: fine for personal/hobby use, may change without notice.
+    `style` here is a speed tweak like "-5%" (anything else is ignored).
+    """
+    import edge_tts
+
+    rate = style if style and re.fullmatch(r"[+-]\d{1,2}%", style) else "-4%"
+    last: Exception | None = None
+    for _ in range(3):
+        try:
+            buf = bytearray()
+            for part in edge_tts.Communicate(text, voice, rate=rate).stream_sync():
+                if part["type"] == "audio":
+                    buf += part["data"]
+            if buf:
+                return bytes(buf)  # MP3; assemble() decodes any format
+            last = SynthesisError("no audio returned")
+        except Exception as e:  # network blips, token rotation
+            last = e
+    raise SynthesisError(f"Free premium voice is unavailable right now ({last}).")
+
+
+PROVIDERS = {"edge": edge, "mms": mms, "gemini": gemini, "google_cloud": google_cloud, "azure": azure}
 
 
 def synthesize_chunk(provider: str, text: str, voice: str, style: str | None = None,
@@ -216,6 +253,7 @@ def synthesize_chunk(provider: str, text: str, voice: str, style: str | None = N
 
 def available_providers() -> dict[str, bool]:
     return {
+        "edge": True,
         "mms": True,
         "gemini": bool(os.environ.get("GEMINI_API_KEY")),
         "google_cloud": bool(os.environ.get("GOOGLE_TTS_API_KEY")),
