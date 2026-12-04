@@ -1,4 +1,17 @@
-# Bangla Voiceover
+# Wahid Bangla Voice
+
+Live: https://wahid-bangla-voice.ample.run (hosted on Ample, deployed from this branch)
+
+Voices in the app:
+* **Free · Meta MMS Bangla** (default, no key): `facebook/mms-tts-ben` run on CPU
+  through ONNX (`naklitechie/mms-tts-bn-ONNX`). CC-BY-NC 4.0, so personal and
+  hobby use only. Plain, slightly robotic reading.
+* **Gemini** (paste a Google AI Studio key in the page): the most natural option.
+  In Riverborn's Oct–Nov 2026 listener test of hosted Bangla TTS
+  ([dataset](https://huggingface.co/datasets/riverborn/bangla-tts-benchmark-results)),
+  `gemini-3.8-flash-tts` scored 4.51/5, behind ElevenLabs v4 (4.71) and far
+  ahead of Azure Nabanita (2.77).
+* Google Cloud and Azure voices also work with their keys.
 
 A small web app that turns Bangla copy into a professional, Bangladeshi-style
 voice-over MP3:
