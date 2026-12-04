@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangla Voiceover</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e3e1dc; --accent:#0b6e4f; --warn:#8a5a00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1d1d21; --ink:#ececef; --muted:#9a9aa2; --line:#2e2e34; --accent:#3fbf8f; --warn:#e0b050; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Inter, "Noto Sans Bengali", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  h2 { font-size: 1rem; margin: 0 0 10px; }
+  h2 span { color: var(--muted); font-weight: 400; }
+  textarea, input, select { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  textarea { min-height: 140px; resize: vertical; font-family: "Noto Sans Bengali", Inter, sans-serif; font-size: 1.05rem; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+  label { font-size: .85rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 18px; background: var(--accent); color: #fff; cursor: pointer; margin-top: 12px; }
+  button:disabled { opacity: .5; cursor: progress; }
+  .warn { color: var(--warn); font-size: .9rem; margin: 8px 0 0; padding-left: 18px; }
+  .status { color: var(--muted); font-size: .9rem; margin-top: 8px; min-height: 1.4em; }
+  audio { width: 100%; margin-top: 12px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bangla Voiceover</h1>
+  <p class="sub">Paste your script, check the pronunciation script, pick a voice, and export a mastered MP3.</p>
+
+  <section>
+    <h2>1. Your text <span>(যেমন লিখেছেন)</span></h2>
+    <textarea id="raw" placeholder="এখানে আপনার স্ক্রিপ্ট লিখুন…">আসসালামু আলাইকুম। ১৬/১২/১৯৭১ তারিখে বাংলাদেশ বিজয় অর্জন করে. আজ আমাদের অফারে ২৫% ছাড়, দাম মাত্র ৳১,২৫০। বিস্তারিত জানতে কল করুন ০১৭১২৩৪৫৬৭৮ নম্বরে।</textarea>
+    <button id="normBtn">Make pronunciation script</button>
+  </section>
+
+  <section>
+    <h2>2. Pronunciation script <span>(edit anything the voice should say differently)</span></h2>
+    <textarea id="script"></textarea>
+    <ul id="warnings" class="warn"></ul>
+  </section>
+
+  <section>
+    <h2>3. Voice</h2>
+    <div class="row">
+      <div><label for="voice">Voice</label><select id="voice"></select></div>
+      <div><label for="key">Your API key (optional, used once, never stored)</label><input id="key" type="password" autocomplete="off" placeholder="Uses the server key if empty"></div>
+    </div>
+    <div style="margin-top:12px"><label for="style">Delivery style (Gemini voices)</label><input id="style"></div>
+    <button id="genBtn">Generate voiceover</button>
+    <div class="status" id="status"></div>
+    <audio id="player" controls hidden></audio>
+    <div id="dl"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const API = window.VOICEOVER_API || "";
+let voices = [];
+
+async function loadVoices() {
+  const r = await fetch(API + "/api/voices");
+  const data = await r.json();
+  voices = data.voices;
+  $("style").value = data.default_style;
+  $("voice").innerHTML = voices.map((v, i) =>
+    `<option value="${i}">${v.label} — ${v.accent}${data.configured[v.provider] ? "" : " (needs key)"}</option>`).join("");
+}
+
+async function normalizeText() {
+  $("normBtn").disabled = true;
+  try {
+    const r = await fetch(API + "/api/normalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("raw").value }) });
+    const data = await r.json();
+    $("script").value = data.script;
+    $("warnings").innerHTML = data.warnings.map(w => `<li>${w.replace(/</g, "&lt;")}</li>`).join("");
+  } finally { $("normBtn").disabled = false; }
+}
+
+async function generate() {
+  if (!$("script").value.trim()) await normalizeText();
+  const v = voices[$("voice").value];
+  $("genBtn").disabled = true;
+  $("status").textContent = "Generating… long scripts can take a minute.";
+  try {
+    const r = await fetch(API + "/api/synthesize", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ script: $("script").value, provider: v.provider, voice: v.voice, style: $("style").value, api_key: $("key").value || null }),
+    });
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || r.statusText); }
+    const url = URL.createObjectURL(await r.blob());
+    $("player").src = url; $("player").hidden = false; $("player").play();
+    $("dl").innerHTML = `<a href="${url}" download="voiceover.mp3">Download MP3</a>`;
+    $("status").textContent = "Done.";
+  } catch (e) {
+    $("status").textContent = "Error: " + e.message;
+  } finally { $("genBtn").disabled = false; }
+}
+
+$("normBtn").onclick = normalizeText;
+$("genBtn").onclick = generate;
+loadVoices().then(normalizeText);
+</script>
+</body>
+</html>

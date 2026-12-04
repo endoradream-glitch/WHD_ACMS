@@ -1,0 +1,185 @@
+"""Speech synthesis providers. Each returns WAV bytes for one chunk of text.
+
+Keys come from the environment or, for BYOK, from the request. They are never
+logged or written to disk.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import os
+import wave
+from dataclasses import dataclass
+from xml.sax.saxutils import escape
+
+import httpx
+
+TIMEOUT = httpx.Timeout(120.0, connect=15.0)
+
+DEFAULT_STYLE = (
+    "A warm, confident professional Bangladeshi voice-over artist reading in standard "
+    "Bangla with a Dhaka accent. Clear diction, natural pacing, documentary narration."
+)
+
+
+class SynthesisError(RuntimeError):
+    pass
+
+
+@dataclass
+class Voice:
+    provider: str
+    voice: str
+    label: str
+    accent: str
+
+
+# The voice catalogue shown in the UI. Gemini voices are multilingual; the
+# accent comes from the language of the text plus the style instruction.
+VOICES = [
+    Voice("gemini", "Kore", "Gemini · Kore (female, firm)", "bn-BD via style prompt"),
+    Voice("gemini", "Charon", "Gemini · Charon (male, informative)", "bn-BD via style prompt"),
+    Voice("gemini", "Zephyr", "Gemini · Zephyr (female, bright)", "bn-BD via style prompt"),
+    Voice("gemini", "Puck", "Gemini · Puck (male, upbeat)", "bn-BD via style prompt"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Achernar", "Google Chirp 3 HD · Achernar (female)", "bn-IN (Kolkata)"),
+    Voice("google_cloud", "bn-IN-Chirp3-HD-Achird", "Google Chirp 3 HD · Achird (male)", "bn-IN (Kolkata)"),
+    Voice("google_cloud", "bn-IN-Wavenet-A", "Google WaveNet A (female)", "bn-IN (Kolkata)"),
+    Voice("google_cloud", "bn-IN-Wavenet-B", "Google WaveNet B (male)", "bn-IN (Kolkata)"),
+    Voice("azure", "bn-BD-NabanitaNeural", "Azure · Nabanita (female)", "bn-BD (Bangladesh)"),
+    Voice("azure", "bn-BD-PradeepNeural", "Azure · Pradeep (male)", "bn-BD (Bangladesh)"),
+]
+
+# Max characters per request. Gemini keeps prosody steadier over longer
+# passages; Cloud TTS caps input at 5,000 bytes (about 1,600 Bangla chars).
+CHUNK_CHARS = {"gemini": 1200, "google_cloud": 1200, "azure": 1500}
+
+
+def _wav_from_pcm(pcm: bytes, rate: int = 24000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+def _find_audio_b64(obj) -> str | None:
+    """Pull base64 audio out of a Gemini response, whichever shape it has."""
+    if isinstance(obj, dict):
+        if obj.get("type") == "audio" and isinstance(obj.get("data"), str):
+            return obj["data"]
+        inline = obj.get("inlineData") or obj.get("inline_data")
+        if isinstance(inline, dict) and "data" in inline:
+            return inline["data"]
+        for v in obj.values():
+            found = _find_audio_b64(v)
+            if found:
+                return found
+    elif isinstance(obj, list):
+        for v in reversed(obj):  # the last audio item is the final output
+            found = _find_audio_b64(v)
+            if found:
+                return found
+    return None
+
+
+def gemini(text: str, voice: str, style: str | None, api_key: str | None,
+           model: str | None = None) -> bytes:
+    """Gemini TTS through the Gemini API (Google AI Studio key)."""
+    key = api_key or os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise SynthesisError("Gemini needs an API key: set GEMINI_API_KEY or paste your own key.")
+    model = model or os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
+    body = {
+        "model": model,
+        "input": [{
+            "type": "user_input",
+            "content": [{
+                "type": "text",
+                "text": text,
+                "annotations": [{"type": "speech_metadata", "style": style or DEFAULT_STYLE}],
+            }],
+        }],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+    }
+    r = httpx.post(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+        json=body,
+        timeout=TIMEOUT,
+    )
+    if r.status_code != 200:
+        raise SynthesisError(f"Gemini API {r.status_code}: {r.text[:500]}")
+    data = _find_audio_b64(r.json())
+    if not data:
+        raise SynthesisError("Gemini API returned no audio.")
+    audio = base64.b64decode(data)
+    return audio if audio[:4] == b"RIFF" else _wav_from_pcm(audio)
+
+
+def google_cloud(text: str, voice: str, style: str | None, api_key: str | None) -> bytes:
+    """Cloud Text-to-Speech v1. Accepts an API key restricted to the TTS API."""
+    key = api_key or os.environ.get("GOOGLE_TTS_API_KEY")
+    if not key:
+        raise SynthesisError("Google Cloud TTS needs GOOGLE_TTS_API_KEY.")
+    lang = "-".join(voice.split("-")[:2])
+    body = {
+        "input": {"text": text},
+        "voice": {"languageCode": lang, "name": voice},
+        "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": 24000},
+    }
+    r = httpx.post(
+        "https://texttospeech.googleapis.com/v1/text:synthesize",
+        params={"key": key},
+        json=body,
+        timeout=TIMEOUT,
+    )
+    if r.status_code != 200:
+        raise SynthesisError(f"Cloud TTS {r.status_code}: {r.text[:500]}")
+    return base64.b64decode(r.json()["audioContent"])
+
+
+def azure(text: str, voice: str, style: str | None, api_key: str | None) -> bytes:
+    """Azure AI Speech neural TTS (needs a paid S0 resource for commercial output)."""
+    key = api_key or os.environ.get("AZURE_SPEECH_KEY")
+    region = os.environ.get("AZURE_SPEECH_REGION", "southeastasia")
+    if not key:
+        raise SynthesisError("Azure needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.")
+    ssml = (
+        '<speak version="1.0" xml:lang="bn-BD" xmlns="http://www.w3.org/2001/10/synthesis">'
+        f'<voice name="{escape(voice)}"><prosody rate="-5%">{escape(text)}</prosody></voice></speak>'
+    )
+    r = httpx.post(
+        f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1",
+        headers={
+            "Ocp-Apim-Subscription-Key": key,
+            "Content-Type": "application/ssml+xml",
+            "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm",
+            "User-Agent": "bangla-voiceover",
+        },
+        content=ssml.encode(),
+        timeout=TIMEOUT,
+    )
+    if r.status_code != 200:
+        raise SynthesisError(f"Azure {r.status_code}: {r.text[:300]}")
+    return r.content
+
+
+PROVIDERS = {"gemini": gemini, "google_cloud": google_cloud, "azure": azure}
+
+
+def synthesize_chunk(provider: str, text: str, voice: str, style: str | None = None,
+                     api_key: str | None = None) -> bytes:
+    if provider not in PROVIDERS:
+        raise SynthesisError(f"Unknown provider: {provider}")
+    return PROVIDERS[provider](text, voice, style, api_key)
+
+
+def available_providers() -> dict[str, bool]:
+    return {
+        "gemini": bool(os.environ.get("GEMINI_API_KEY")),
+        "google_cloud": bool(os.environ.get("GOOGLE_TTS_API_KEY")),
+        "azure": bool(os.environ.get("AZURE_SPEECH_KEY")),
+    }
