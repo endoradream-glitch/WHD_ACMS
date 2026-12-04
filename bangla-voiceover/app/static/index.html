@@ -2,7 +2,7 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="theme-color" content="#0a1433">
+<meta name="theme-color" content="#01091f">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wahid Bangla Voice</title>
 <link rel="icon" href="/static/favicon-32.png?v=2" type="image/png" sizes="32x32">
@@ -11,8 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
   /* Colours taken from the logo: deep navy, gold, red and silver-white. */
-  :root { --bg:#0a1433; --bg2:#13235a; --card:#101d47; --ink:#f4f6fb; --muted:#aab4d4; --line:#2a3a74;
-          --gold:#f7b50c; --gold2:#ffd24a; --red:#d7262e; --red2:#b51d24; --field:#0b1638; --warn:#ffd24a; }
+  :root { --bg:#01091f; --bg2:#16213e; --card:#16213e; --field:#01102e; --ink:#f1f1f1; --muted:#b9bfd0;
+          --line:rgba(233,184,60,.28); --gold:#e9b83c; --gold2:#ebd57a; --goldDeep:#ad7836;
+          --red:#e71010; --red2:#801f04; --warn:#fbee88; }
   * { box-sizing: border-box; }
   body { margin:0; color:var(--ink); font:16px/1.6 Inter, "Noto Sans Bengali", system-ui, sans-serif;
          background: radial-gradient(1200px 600px at 50% -10%, var(--bg2), var(--bg) 70%) fixed, var(--bg); }
@@ -28,7 +29,7 @@
   h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--gold2); }
   h2 span { color: var(--muted); font-weight: 400; font-size: .9rem; }
   textarea, input, select { width: 100%; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(247,181,12,.25); }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(233,184,60,.25); }
   textarea::placeholder, input::placeholder { color: #7380a8; }
   select option { background: var(--field); }
   textarea { min-height: 140px; resize: vertical; font-family: "Noto Sans Bengali", Inter, sans-serif; font-size: 1.05rem; }
@@ -36,7 +37,7 @@
   @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
   label { font-size: .85rem; color: var(--muted); display: block; margin-bottom: 4px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; margin-top: 12px;
-           color: #fff; background: linear-gradient(180deg, var(--red), var(--red2)); box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(215,38,46,.35); }
+           color: #fff; background: linear-gradient(180deg, var(--red), var(--red2)); box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(231,16,16,.35); }
   button:hover { filter: brightness(1.08); }
   button:disabled { opacity: .5; cursor: progress; }
   button.ghost { background: transparent; color: var(--gold2); box-shadow: inset 0 0 0 1.5px var(--gold); }
