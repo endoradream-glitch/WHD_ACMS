@@ -58,23 +58,40 @@
   .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .btns button { margin-top: 8px; }
   a { color: var(--green); }
+  .bar-in > div { flex: 1; }
+  .mode { background: rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:5px 12px; font-size:.8rem; font-weight:600; margin:0; }
+  .mode:hover { background: rgba(255,255,255,.24); }
+  .veil { position: fixed; inset: 0; background: rgba(4,20,14,.62); display:flex; align-items:center; justify-content:center; padding:16px; z-index: 10; }
+  .veil[hidden] { display:none; }
+  .modal { background: var(--card); color: var(--ink); width: 100%; max-width: 420px; border-radius: 16px; overflow:hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .modal-top { background: var(--green); border-bottom: 4px solid var(--red); padding: 18px; display:flex; gap:12px; align-items:center; color:#fff; }
+  .modal-top img { width:44px; height:44px; border-radius:10px; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+  .modal-top b { font-size:1.1rem; display:block; }
+  .modal-body { padding: 18px; }
+  .choice { display:block; width:100%; text-align:left; margin: 0 0 10px; padding: 14px 16px; border-radius: 12px; }
+  .choice small { display:block; font-weight:400; opacity:.9; font-size:.82rem; margin-top:2px; }
+  .choice.alt { background: var(--red); }
+  .choice.alt:hover { background: var(--red2); }
+  .step[hidden] { display:none; }
+  .back { background: transparent; color: var(--muted); padding: 6px 0; margin-top: 6px; font-weight:500; }
+  .back:hover { background: transparent; color: var(--ink); }
+  .field { margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="bar"><div class="bar-in">
   <img src="/static/logo-flag.svg?v=3" alt="">
   <div><h1>Wahid Bangla Voice</h1><div class="bn">ওয়াহিদ বাংলা ভয়েস</div></div>
+  <button class="mode" id="modeBtn" title="Change how voices are unlocked">Free voice</button>
 </div></div>
-<main>
-  <p class="sub">Paste your script, check the pronunciation script, pick a voice, and download a finished MP3.</p>
 
+<main>
   <div class="grid">
   <section>
     <h2>1. Your text <span>(যেমন লিখেছেন)</span></h2>
     <textarea id="raw" placeholder="এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন বা পেস্ট করুন…"></textarea>
     <button id="normBtn">Make pronunciation script</button>
   </section>
-
   <section>
     <h2>2. Pronunciation script <span>(edit anything the voice should say differently)</span></h2>
     <textarea id="script" placeholder="Click “Make pronunciation script” and the spoken version appears here."></textarea>
@@ -86,55 +103,55 @@
     <h2>3. Voice</h2>
     <div class="row">
       <div><label for="voice">Voice</label><select id="voice"></select></div>
-      <div id="keyBox"><label for="key">One-off API key (not saved)</label><input id="key" type="password" autocomplete="off" placeholder="Or save a key once in Settings below"></div>
+      <div id="styleBox"><label for="style">Delivery style</label><input id="style"></div>
     </div>
-    <div style="margin-top:12px" id="styleBox"><label for="style">Delivery style (Gemini voices)</label><input id="style"></div>
     <div class="inuse" id="inuse"></div>
     <button id="genBtn">Generate voiceover</button>
     <div class="status" id="status"></div>
     <audio id="player" controls hidden></audio>
     <div id="dl"></div>
   </section>
+</main>
 
-  <section>
-    <details id="settings">
-      <summary><h2 style="display:inline">⚙️ Settings <span>(save your API key and default voice once)</span></h2></summary>
-      <div id="signedOut">
-        <p class="hint" id="loginHint"></p>
-        <div class="row">
-          <div><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password"></div>
-          <div style="align-self:end"><button id="loginBtn" style="margin:0">Sign in</button></div>
-        </div>
+<div class="veil" id="veil" role="dialog" aria-modal="true" aria-labelledby="mTitle" hidden>
+  <div class="modal">
+    <div class="modal-top"><img src="/static/logo-flag.svg?v=3" alt=""><div><b id="mTitle">Wahid Bangla Voice</b><span class="bn">ওয়াহিদ বাংলা ভয়েস</span></div></div>
+    <div class="modal-body">
+      <div class="step" id="stepChoose">
+        <button class="choice" id="freeBtn">Continue without API key<small>Free Bangla voice (Meta MMS). Works right away.</small></button>
+        <button class="choice alt" id="keyPathBtn">Continue with API key<small>Professional Gemini voices. Password protected.</small></button>
       </div>
-      <div id="signedIn" hidden>
-        <p class="hint">Signed in as the owner on this browser. Saved keys stay on the server and are only used when you are signed in.</p>
-        <div id="keySaved" hidden>
-          <span class="pill">✓ Gemini key saved</span>
-          <div class="btns">
-            <button id="replaceKeyBtn" class="ghost">Replace key</button>
-            <button id="testKeyBtn" class="ghost">Test key</button>
-            <button id="removeKeyBtn" class="ghost danger">Remove key</button>
-          </div>
-        </div>
-        <div id="keyEntry">
-          <label for="gemKey">Gemini API key</label>
-          <input id="gemKey" type="password" autocomplete="off" placeholder="Paste a key from aistudio.google.com/apikey">
-          <div class="btns"><button id="saveKeyBtn">Save key</button><button id="cancelKeyBtn" class="ghost" hidden>Cancel</button></div>
-        </div>
-        <div class="btns" style="margin-top:8px">
-          <button id="saveDefaultsBtn" class="ghost">Save current voice and style as default</button>
+      <div class="step" id="stepPassword" hidden>
+        <p class="hint" id="pwHint"></p>
+        <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
+        <div class="field" id="pw2Box" hidden><label for="pw2">Repeat password</label><input id="pw2" type="password" autocomplete="new-password"></div>
+        <button id="pwBtn">Continue</button>
+        <button class="back" data-back>← Back</button>
+      </div>
+      <div class="step" id="stepKey" hidden>
+        <p class="hint">Paste your Gemini API key from aistudio.google.com/apikey. It is tested, then stored on the server and never shown again.</p>
+        <div class="field"><label for="gemKey">Gemini API key</label><input id="gemKey" type="password" autocomplete="off"></div>
+        <button id="saveKeyBtn">Save key and continue</button>
+        <button class="back" id="keyBack">← Back</button>
+      </div>
+      <div class="step" id="stepManage" hidden>
+        <span class="pill">✓ Gemini key saved</span>
+        <div class="btns">
+          <button id="useBtn">Continue</button>
+          <button id="replaceKeyBtn" class="ghost">Replace key</button>
+          <button id="removeKeyBtn" class="ghost danger">Remove key</button>
           <button id="logoutBtn" class="ghost">Sign out</button>
         </div>
       </div>
-      <div class="status" id="setStatus"></div>
-    </details>
-  </section>
-</main>
+      <div class="status" id="mStatus"></div>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const API = window.VOICEOVER_API || "";
-let voices = [];
-let defaultStyle = "";
+let voices = [], configured = {}, st = {}, defaultStyle = "";
 
 const store = {
   get(k) { try { return localStorage.getItem("wbv:" + k); } catch { return null; } },
@@ -143,40 +160,6 @@ const store = {
 const token = () => store.get("ownerToken");
 const authHeaders = () => (token() ? { "X-Owner-Token": token() } : {});
 
-async function loadVoices() {
-  const r = await fetch(API + "/api/voices", { headers: authHeaders() });
-  const data = await r.json();
-  voices = data.voices;
-  defaultStyle = data.default_style;
-  const st = data.settings;
-  if (token() && !st.is_owner) store.set("ownerToken", null);  // token no longer valid
-  const keep = $("voice").value;
-  $("voice").innerHTML = voices.map((v, i) =>
-    `<option value="${i}">${v.label} — ${v.accent}${data.configured[v.provider] ? "" : " (needs key)"}</option>`).join("");
-  // Choice order: what this browser last used, then the owner's saved default.
-  const want = store.get("voice") || (st.defaults.provider && `${st.defaults.provider}:${st.defaults.voice}`);
-  const idx = voices.findIndex(v => `${v.provider}:${v.voice}` === want);
-  $("voice").value = keep && voices[keep] ? keep : (idx >= 0 ? idx : 0);
-  $("style").value = store.get("style") || st.defaults.style || defaultStyle;
-  renderSettings(st);
-  showVoice();
-}
-
-function renderSettings(st) {
-  $("signedIn").hidden = !st.is_owner;
-  $("signedOut").hidden = st.is_owner;
-  $("loginBtn").textContent = st.owner_set ? "Sign in" : "Create password";
-  $("loginHint").textContent = st.owner_set
-    ? "Sign in with your owner password to use your saved key on this browser."
-    : "First time: choose an owner password (6+ characters). Only someone with it can use or change your saved key.";
-  const g = !!st.saved_keys.gemini_api_key;
-  $("keySaved").hidden = !g;
-  $("keyEntry").hidden = g;
-  $("cancelKeyBtn").hidden = !g;
-  $("gemKey").value = "";
-  $("keyBox").hidden = g;
-}
-
 async function api(path, body) {
   const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
@@ -184,43 +167,21 @@ async function api(path, body) {
   return data;
 }
 
-async function settingsAction(fn) {
-  $("setStatus").textContent = "Working…";
-  try { $("setStatus").textContent = (await fn()) || "Saved."; }
-  catch (e) { $("setStatus").textContent = "Error: " + e.message; }
-  await loadVoices();
+async function loadVoices() {
+  const r = await fetch(API + "/api/voices", { headers: authHeaders() });
+  const data = await r.json();
+  st = data.settings; configured = data.configured; defaultStyle = data.default_style;
+  if (token() && !st.is_owner) store.set("ownerToken", null);
+  // Only voices that work right now are offered.
+  voices = data.voices.filter(v => configured[v.provider]);
+  $("voice").innerHTML = voices.map((v, i) => `<option value="${i}">${v.label} — ${v.accent}</option>`).join("");
+  const want = store.get("voice") || (st.defaults.provider && `${st.defaults.provider}:${st.defaults.voice}`);
+  const idx = voices.findIndex(v => `${v.provider}:${v.voice}` === want);
+  $("voice").value = idx >= 0 ? idx : (voices.findIndex(v => v.provider === "gemini") >= 0 && st.is_owner ? voices.findIndex(v => v.provider === "gemini") : 0);
+  $("style").value = store.get("style") || st.defaults.style || defaultStyle;
+  $("modeBtn").textContent = st.is_owner && st.saved_keys.gemini_api_key ? "🔑 Pro voices" : "Free voice";
+  showVoice();
 }
-
-$("loginBtn").onclick = () => settingsAction(async () => {
-  const d = await api("/api/owner/login", { password: $("pw").value });
-  store.set("ownerToken", d.token); $("pw").value = "";
-  return d.created ? "Password created. You're signed in." : "Signed in.";
-});
-$("saveKeyBtn").onclick = () => settingsAction(async () => {
-  if (!$("gemKey").value.trim()) throw new Error("Paste a key first.");
-  const key = $("gemKey").value.trim();
-  $("setStatus").textContent = "Testing the key with Gemini…";
-  await api("/api/owner/test", { provider: "gemini", api_key: key });  // not saved if this fails
-  await api("/api/owner/settings", { gemini_api_key: key });
-  $("gemKey").value = "";
-  return "Key tested and saved: Gemini answered with audio.";
-});
-$("replaceKeyBtn").onclick = () => { $("keySaved").hidden = true; $("keyEntry").hidden = false; $("gemKey").focus(); };
-$("cancelKeyBtn").onclick = () => { $("keySaved").hidden = false; $("keyEntry").hidden = true; $("gemKey").value = ""; };
-$("testKeyBtn").onclick = () => settingsAction(async () => {
-  await api("/api/owner/test", { provider: "gemini" });
-  return "The saved key works.";
-});
-$("removeKeyBtn").onclick = () => settingsAction(async () => {
-  await api("/api/owner/settings", { gemini_api_key: "" });
-  return "Key removed.";
-});
-$("saveDefaultsBtn").onclick = () => settingsAction(async () => {
-  const v = voices[$("voice").value];
-  await api("/api/owner/settings", { defaults: { provider: v.provider, voice: v.voice, style: $("style").value } });
-  return `Default saved: ${v.label}.`;
-});
-$("logoutBtn").onclick = () => settingsAction(async () => { store.set("ownerToken", null); return "Signed out."; });
 
 function showVoice() {
   const v = voices[$("voice").value];
@@ -228,14 +189,78 @@ function showVoice() {
   store.set("voice", `${v.provider}:${v.voice}`);
   $("styleBox").hidden = v.provider !== "gemini";
   const notes = {
-    mms: "Free, no key. Meta MMS model, non-commercial licence. The first run downloads the model, so allow about a minute.",
-    gemini: "Most natural. Uses your saved key when you're signed in (Settings below), or a one-off key pasted above.",
-    google_cloud: "Kolkata (bn-IN) accent. Needs a Google Cloud TTS API key.",
-    azure: "Bangladeshi newsreader voice. Needs an Azure Speech key.",
+    mms: "Free voice (Meta MMS, non-commercial licence). The first run can take up to a minute.",
+    gemini: "Professional Gemini voice. Write how it should sound in Delivery style.",
+    google_cloud: "Kolkata (bn-IN) accent.",
+    azure: "Bangladeshi newsreader voice.",
   };
   $("inuse").innerHTML = `Voice in use: <b>${v.label}</b>. ${notes[v.provider] || ""}`;
+  if (st.is_owner) api("/api/owner/settings", { defaults: { provider: v.provider, voice: v.voice, style: $("style").value } }).catch(() => {});
 }
 
+/* ---------- start-up pop-up ---------- */
+function step(name) {
+  for (const id of ["stepChoose", "stepPassword", "stepKey", "stepManage"]) $(id).hidden = id !== name;
+  $("mStatus").textContent = "";
+  const f = { stepPassword: "pw", stepKey: "gemKey" }[name];
+  if (f) setTimeout(() => $(f).focus(), 50);
+}
+function openModal(name) { $("veil").hidden = false; step(name); }
+function closeModal() { $("veil").hidden = true; $("pw").value = $("pw2").value = $("gemKey").value = ""; }
+async function busy(fn) {
+  $("mStatus").textContent = "Working…";
+  try { await fn(); } catch (e) { $("mStatus").textContent = e.message; }
+}
+
+$("freeBtn").onclick = () => {
+  const i = voices.findIndex(v => v.provider === "mms");
+  if (i >= 0) { $("voice").value = i; showVoice(); }
+  closeModal();
+};
+$("keyPathBtn").onclick = () => {
+  if (st.is_owner) return step(st.saved_keys.gemini_api_key ? "stepManage" : "stepKey");
+  $("pw2Box").hidden = st.owner_set;
+  $("pwHint").textContent = st.owner_set
+    ? "Enter the owner password to use the saved API key."
+    : "First time: create an owner password (6+ characters). Nobody can use or change the API key without it.";
+  step("stepPassword");
+};
+$("pwBtn").onclick = () => busy(async () => {
+  if (!st.owner_set && $("pw").value !== $("pw2").value) throw new Error("The two passwords don't match.");
+  const d = await api("/api/owner/login", { password: $("pw").value });
+  store.set("ownerToken", d.token);
+  await loadVoices();
+  if (st.saved_keys.gemini_api_key) { await useGemini(); closeModal(); }
+  else step("stepKey");
+});
+$("saveKeyBtn").onclick = () => busy(async () => {
+  const key = $("gemKey").value.trim();
+  if (!key) throw new Error("Paste your key first.");
+  $("mStatus").textContent = "Testing the key with Gemini…";
+  await api("/api/owner/test", { provider: "gemini", api_key: key });  // a bad key is never saved
+  await api("/api/owner/settings", { gemini_api_key: key });
+  await loadVoices(); await useGemini(); closeModal();
+});
+$("useBtn").onclick = async () => { await useGemini(); closeModal(); };
+$("replaceKeyBtn").onclick = () => step("stepKey");
+$("keyBack").onclick = () => step(st.is_owner && st.saved_keys.gemini_api_key ? "stepManage" : "stepChoose");
+$("removeKeyBtn").onclick = () => busy(async () => {
+  await api("/api/owner/settings", { gemini_api_key: "" });
+  await loadVoices(); step("stepChoose");
+});
+$("logoutBtn").onclick = async () => { store.set("ownerToken", null); await loadVoices(); step("stepChoose"); };
+document.querySelectorAll("[data-back]").forEach(b => b.onclick = () => step("stepChoose"));
+$("pw").onkeydown = $("pw2").onkeydown = (e) => { if (e.key === "Enter") $("pwBtn").click(); };
+$("gemKey").onkeydown = (e) => { if (e.key === "Enter") $("saveKeyBtn").click(); };
+$("modeBtn").onclick = () => openModal(st.is_owner && st.saved_keys.gemini_api_key ? "stepManage" : "stepChoose");
+
+async function useGemini() {
+  const i = voices.findIndex(v => v.provider === "gemini");
+  const cur = voices[$("voice").value];
+  if (i >= 0 && (!cur || cur.provider === "mms")) { $("voice").value = i; showVoice(); }
+}
+
+/* ---------- workflow ---------- */
 async function normalizeText() {
   if (!$("raw").value.trim()) { $("script").value = ""; $("warnings").innerHTML = ""; return; }
   $("normBtn").disabled = true;
@@ -256,7 +281,7 @@ async function generate() {
   try {
     const r = await fetch(API + "/api/synthesize", {
       method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ script: $("script").value, provider: v.provider, voice: v.voice, style: $("style").value, api_key: $("key").value || null }),
+      body: JSON.stringify({ script: $("script").value, provider: v.provider, voice: v.voice, style: $("style").value }),
     });
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || r.statusText); }
     const url = URL.createObjectURL(await r.blob());
@@ -270,9 +295,11 @@ async function generate() {
 
 $("normBtn").onclick = normalizeText;
 $("voice").onchange = showVoice;
-$("style").onchange = () => store.set("style", $("style").value);
+$("style").onchange = () => { store.set("style", $("style").value); showVoice(); };
 $("genBtn").onclick = generate;
-loadVoices();
+
+// Signed-in owners go straight to the workflow; everyone else chooses first.
+loadVoices().then(() => { if (!st.is_owner) openModal("stepChoose"); });
 </script>
 </body>
 </html>
