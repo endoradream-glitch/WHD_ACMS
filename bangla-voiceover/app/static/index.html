@@ -2,53 +2,62 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#0a1433">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wahid Bangla Voice</title>
-<link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/static/icon.png">
+<link rel="icon" href="/static/favicon-32.png?v=2" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/static/icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e3e1dc; --accent:#0b6e4f; --warn:#8a5a00; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1d1d21; --ink:#ececef; --muted:#9a9aa2; --line:#2e2e34; --accent:#3fbf8f; --warn:#e0b050; } }
+  /* Colours taken from the logo: deep navy, gold, red and silver-white. */
+  :root { --bg:#0a1433; --bg2:#13235a; --card:#101d47; --ink:#f4f6fb; --muted:#aab4d4; --line:#2a3a74;
+          --gold:#f7b50c; --gold2:#ffd24a; --red:#d7262e; --red2:#b51d24; --field:#0b1638; --warn:#ffd24a; }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Inter, "Noto Sans Bengali", system-ui, sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  body { margin:0; color:var(--ink); font:16px/1.6 Inter, "Noto Sans Bengali", system-ui, sans-serif;
+         background: radial-gradient(1200px 600px at 50% -10%, var(--bg2), var(--bg) 70%) fixed, var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
   h1 { font-size: 1.6rem; margin: 0; line-height: 1.2; }
-  .brand { text-align: center; margin-bottom: 12px; }
-  .brand img { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto; }
-  .brand .bn { color: var(--accent); font-family: "Noto Sans Bengali", sans-serif; font-weight: 600; font-size: 1.15rem; }
+  .brand { text-align: center; margin-bottom: 8px; }
+  .brand img { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 8px 24px rgba(0,0,0,.45)); }
+  .brand .bn { color: var(--gold); font-family: "Noto Sans Bengali", sans-serif; font-weight: 600; font-size: 1.2rem; margin-top: 2px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .sub { text-align: center; }
-  .inuse { margin-top: 10px; font-size: .9rem; color: var(--muted); }
-  .inuse b { color: var(--ink); }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-  h2 { font-size: 1rem; margin: 0 0 10px; }
-  h2 span { color: var(--muted); font-weight: 400; }
-  textarea, input, select { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .sub { color: var(--muted); margin: 0 0 24px; text-align: center; }
+  section { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--gold);
+            border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; color: var(--gold2); }
+  h2 span { color: var(--muted); font-weight: 400; font-size: .9rem; }
+  textarea, input, select { width: 100%; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(247,181,12,.25); }
+  textarea::placeholder, input::placeholder { color: #7380a8; }
+  select option { background: var(--field); }
   textarea { min-height: 140px; resize: vertical; font-family: "Noto Sans Bengali", Inter, sans-serif; font-size: 1.05rem; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
   @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
   label { font-size: .85rem; color: var(--muted); display: block; margin-bottom: 4px; }
-  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 18px; background: var(--accent); color: #fff; cursor: pointer; margin-top: 12px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; margin-top: 12px;
+           color: #fff; background: linear-gradient(180deg, var(--red), var(--red2)); box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(215,38,46,.35); }
+  button:hover { filter: brightness(1.08); }
   button:disabled { opacity: .5; cursor: progress; }
+  button.ghost { background: transparent; color: var(--gold2); box-shadow: inset 0 0 0 1.5px var(--gold); }
+  #genBtn { font-size: 1.05rem; padding: 12px 28px; }
   .warn { color: var(--warn); font-size: .9rem; margin: 8px 0 0; padding-left: 18px; }
   .status { color: var(--muted); font-size: .9rem; margin-top: 8px; min-height: 1.4em; }
+  .inuse { margin-top: 10px; font-size: .9rem; color: var(--muted); }
+  .inuse b { color: var(--gold2); }
   audio { width: 100%; margin-top: 12px; }
   summary { cursor: pointer; }
   .hint { color: var(--muted); font-size: .9rem; }
-  .saved { color: var(--accent); font-weight: 600; }
+  .saved { color: var(--gold2); font-weight: 600; }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .btns button { margin-top: 8px; }
-  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-  a { color: var(--accent); }
+  a { color: var(--gold2); }
 </style>
 </head>
 <body>
 <main>
   <header class="brand">
-    <img src="/static/logo.webp" alt="Wahid Bangla Voice" width="840" height="343">
+    <img src="/static/logo.webp?v=2" alt="Wahid Bangla Voice" width="840" height="343">
     <h1 class="sr">Wahid Bangla Voice</h1>
     <div class="bn">ওয়াহিদ বাংলা ভয়েস</div>
   </header>
@@ -56,13 +65,13 @@
 
   <section>
     <h2>1. Your text <span>(যেমন লিখেছেন)</span></h2>
-    <textarea id="raw" placeholder="এখানে আপনার স্ক্রিপ্ট লিখুন…">আসসালামু আলাইকুম। ১৬/১২/১৯৭১ তারিখে বাংলাদেশ বিজয় অর্জন করে. আজ আমাদের অফারে ২৫% ছাড়, দাম মাত্র ৳১,২৫০। বিস্তারিত জানতে কল করুন ০১৭১২৩৪৫৬৭৮ নম্বরে।</textarea>
+    <textarea id="raw" placeholder="এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন বা পেস্ট করুন…"></textarea>
     <button id="normBtn">Make pronunciation script</button>
   </section>
 
   <section>
     <h2>2. Pronunciation script <span>(edit anything the voice should say differently)</span></h2>
-    <textarea id="script"></textarea>
+    <textarea id="script" placeholder="Click “Make pronunciation script” and the spoken version appears here."></textarea>
     <ul id="warnings" class="warn"></ul>
   </section>
 
@@ -211,6 +220,7 @@ function showVoice() {
 }
 
 async function normalizeText() {
+  if (!$("raw").value.trim()) { $("script").value = ""; $("warnings").innerHTML = ""; return; }
   $("normBtn").disabled = true;
   try {
     const r = await fetch(API + "/api/normalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: $("raw").value }) });
@@ -222,6 +232,7 @@ async function normalizeText() {
 
 async function generate() {
   if (!$("script").value.trim()) await normalizeText();
+  if (!$("script").value.trim()) { $("status").textContent = "Write or paste your script in box 1 first."; return; }
   const v = voices[$("voice").value];
   $("genBtn").disabled = true;
   $("status").textContent = `Generating with ${v.label}… long scripts can take a minute.`;
@@ -244,7 +255,7 @@ $("normBtn").onclick = normalizeText;
 $("voice").onchange = showVoice;
 $("style").onchange = () => store.set("style", $("style").value);
 $("genBtn").onclick = generate;
-loadVoices().then(normalizeText);
+loadVoices();
 </script>
 </body>
 </html>

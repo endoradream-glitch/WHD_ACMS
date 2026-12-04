@@ -65,7 +65,8 @@ def _require_owner(token: str | None) -> None:
 
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    # Always fetch the latest page so new logos and styles show up straight away.
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/voices")
