@@ -1,16 +1,17 @@
 """FastAPI app: normalize Bangla text, then synthesize a mastered voice-over."""
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import synth
+from . import settings, synth
 from .audio import assemble
 from .normalizer import chunk_script, normalize
 
@@ -36,18 +37,84 @@ class SynthIn(BaseModel):
     format: str = "mp3"
 
 
+class LoginIn(BaseModel):
+    password: str = Field(min_length=6, max_length=200)
+
+
+class SettingsIn(BaseModel):
+    gemini_api_key: str | None = Field(default=None, max_length=300)
+    google_tts_api_key: str | None = Field(default=None, max_length=300)
+    azure_speech_key: str | None = Field(default=None, max_length=300)
+    defaults: dict | None = None
+
+
+class TestIn(BaseModel):
+    provider: str = "gemini"
+    voice: str | None = None
+    api_key: str | None = Field(default=None, max_length=300, description="Test this key instead of the saved one.")
+
+
+def _owner(token: str | None) -> bool:
+    return settings.is_owner(token)
+
+
+def _require_owner(token: str | None) -> None:
+    if not _owner(token):
+        raise HTTPException(401, "Sign in as the owner first.")
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
 
 
 @app.get("/api/voices")
-def voices():
+def voices(x_owner_token: str | None = Header(default=None)):
+    owner = _owner(x_owner_token)
+    configured = synth.available_providers()
+    if owner:
+        configured = {p: ok or bool(settings.saved_key(p)) for p, ok in configured.items()}
     return {
         "voices": [v.__dict__ for v in synth.VOICES],
-        "configured": synth.available_providers(),
+        "configured": configured,
         "default_style": synth.DEFAULT_STYLE,
+        "settings": settings.public_view(owner),
     }
+
+
+@app.post("/api/owner/login")
+def owner_login(body: LoginIn):
+    """First call sets the owner password; later calls check it."""
+    if not settings.owner_set():
+        return {"token": settings.set_password(body.password), "created": True}
+    if not settings.check_password(body.password):
+        time.sleep(1.5)  # slow down guessing
+        raise HTTPException(401, "Wrong password.")
+    return {"token": settings.new_token(), "created": False}
+
+
+@app.post("/api/owner/settings")
+def owner_settings(body: SettingsIn, x_owner_token: str | None = Header(default=None)):
+    _require_owner(x_owner_token)
+    keys = {f: getattr(body, f) for f in settings.KEY_FIELDS}
+    settings.update(keys, body.defaults)
+    return settings.public_view(True)
+
+
+@app.post("/api/owner/test")
+def owner_test(body: TestIn, x_owner_token: str | None = Header(default=None)):
+    """Make a one-sentence clip with the saved key to prove it works."""
+    _require_owner(x_owner_token)
+    key = (body.api_key or "").strip() or settings.saved_key(body.provider)
+    if not key:
+        raise HTTPException(400, f"No saved key for {body.provider}.")
+    voice = body.voice or next(v.voice for v in synth.VOICES if v.provider == body.provider)
+    try:
+        audio = synth.synthesize_chunk(body.provider, "আসসালামু আলাইকুম। পরীক্ষা সফল হয়েছে।",
+                                       voice, None, key)
+    except synth.SynthesisError as e:
+        raise HTTPException(502, str(e)) from e
+    return {"ok": True, "bytes": len(audio)}
 
 
 @app.post("/api/normalize")
@@ -57,7 +124,7 @@ def api_normalize(body: NormalizeIn):
 
 
 @app.post("/api/synthesize")
-def api_synthesize(body: SynthIn):
+def api_synthesize(body: SynthIn, x_owner_token: str | None = Header(default=None)):
     if body.provider not in synth.PROVIDERS:
         raise HTTPException(400, "unknown provider")
     if body.format not in ("mp3", "wav"):
@@ -66,8 +133,12 @@ def api_synthesize(body: SynthIn):
     if not chunks:
         raise HTTPException(400, "empty script")
 
+    key = body.api_key
+    if not key and _owner(x_owner_token):
+        key = settings.saved_key(body.provider)
+
     def one(text: str) -> bytes:
-        return synth.synthesize_chunk(body.provider, text, body.voice, body.style, body.api_key)
+        return synth.synthesize_chunk(body.provider, text, body.voice, body.style, key)
 
     try:
         with ThreadPoolExecutor(max_workers=3) as pool:

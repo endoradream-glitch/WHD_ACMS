@@ -85,6 +85,16 @@ def _find_audio_b64(obj) -> str | None:
     return None
 
 
+def _api_message(r: httpx.Response) -> str:
+    """The human-readable part of a Google API error."""
+    try:
+        data = r.json()
+        data = data[0] if isinstance(data, list) else data
+        return data["error"]["message"]
+    except Exception:
+        return r.text[:300]
+
+
 def gemini(text: str, voice: str, style: str | None, api_key: str | None,
            model: str | None = None) -> bytes:
     """Gemini TTS through the Gemini API (Google AI Studio key)."""
@@ -112,7 +122,7 @@ def gemini(text: str, voice: str, style: str | None, api_key: str | None,
         timeout=TIMEOUT,
     )
     if r.status_code != 200:
-        raise SynthesisError(f"Gemini API {r.status_code}: {r.text[:500]}")
+        raise SynthesisError(f"Gemini API {r.status_code}: {_api_message(r)}")
     data = _find_audio_b64(r.json())
     if not data:
         raise SynthesisError("Gemini API returned no audio.")

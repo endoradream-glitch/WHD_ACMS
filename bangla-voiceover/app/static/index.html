@@ -33,6 +33,12 @@
   .warn { color: var(--warn); font-size: .9rem; margin: 8px 0 0; padding-left: 18px; }
   .status { color: var(--muted); font-size: .9rem; margin-top: 8px; min-height: 1.4em; }
   audio { width: 100%; margin-top: 12px; }
+  summary { cursor: pointer; }
+  .hint { color: var(--muted); font-size: .9rem; }
+  .saved { color: var(--accent); font-weight: 600; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btns button { margin-top: 8px; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
   a { color: var(--accent); }
 </style>
 </head>
@@ -63,7 +69,7 @@
     <h2>3. Voice</h2>
     <div class="row">
       <div><label for="voice">Voice</label><select id="voice"></select></div>
-      <div><label for="key">Your API key (optional, used once, never stored)</label><input id="key" type="password" autocomplete="off" placeholder="Uses the server key if empty"></div>
+      <div id="keyBox"><label for="key">One-off API key (not saved)</label><input id="key" type="password" autocomplete="off" placeholder="Or save a key once in Settings below"></div>
     </div>
     <div style="margin-top:12px" id="styleBox"><label for="style">Delivery style (Gemini voices)</label><input id="style"></div>
     <div class="inuse" id="inuse"></div>
@@ -72,30 +78,131 @@
     <audio id="player" controls hidden></audio>
     <div id="dl"></div>
   </section>
+
+  <section>
+    <details id="settings">
+      <summary><h2 style="display:inline">⚙️ Settings <span>(save your API key and default voice once)</span></h2></summary>
+      <div id="signedOut">
+        <p class="hint" id="loginHint"></p>
+        <div class="row">
+          <div><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password"></div>
+          <div style="align-self:end"><button id="loginBtn" style="margin:0">Sign in</button></div>
+        </div>
+      </div>
+      <div id="signedIn" hidden>
+        <p class="hint">Signed in as the owner on this browser. Saved keys stay on the server and are only used when you are signed in.</p>
+        <label for="gemKey">Gemini API key <span id="gemSaved" class="saved"></span></label>
+        <input id="gemKey" type="password" autocomplete="off" placeholder="Paste a key from aistudio.google.com/apikey">
+        <div class="btns">
+          <button id="saveKeyBtn">Save key</button>
+          <button id="testKeyBtn" class="ghost">Test saved key</button>
+          <button id="removeKeyBtn" class="ghost">Remove key</button>
+        </div>
+        <div class="btns" style="margin-top:8px">
+          <button id="saveDefaultsBtn" class="ghost">Save current voice and style as default</button>
+          <button id="logoutBtn" class="ghost">Sign out</button>
+        </div>
+      </div>
+      <div class="status" id="setStatus"></div>
+    </details>
+  </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 const API = window.VOICEOVER_API || "";
 let voices = [];
+let defaultStyle = "";
+
+const store = {
+  get(k) { try { return localStorage.getItem("wbv:" + k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem("wbv:" + k) : localStorage.setItem("wbv:" + k, v); } catch {} },
+};
+const token = () => store.get("ownerToken");
+const authHeaders = () => (token() ? { "X-Owner-Token": token() } : {});
 
 async function loadVoices() {
-  const r = await fetch(API + "/api/voices");
+  const r = await fetch(API + "/api/voices", { headers: authHeaders() });
   const data = await r.json();
   voices = data.voices;
-  $("style").value = data.default_style;
-  window.configured = data.configured;
+  defaultStyle = data.default_style;
+  const st = data.settings;
+  if (token() && !st.is_owner) store.set("ownerToken", null);  // token no longer valid
+  const keep = $("voice").value;
   $("voice").innerHTML = voices.map((v, i) =>
-    `<option value="${i}">${v.label} — ${v.accent}${data.configured[v.provider] ? "" : " (paste your key)"}</option>`).join("");
+    `<option value="${i}">${v.label} — ${v.accent}${data.configured[v.provider] ? "" : " (needs key)"}</option>`).join("");
+  // Choice order: what this browser last used, then the owner's saved default.
+  const want = store.get("voice") || (st.defaults.provider && `${st.defaults.provider}:${st.defaults.voice}`);
+  const idx = voices.findIndex(v => `${v.provider}:${v.voice}` === want);
+  $("voice").value = keep && voices[keep] ? keep : (idx >= 0 ? idx : 0);
+  $("style").value = store.get("style") || st.defaults.style || defaultStyle;
+  renderSettings(st);
   showVoice();
 }
+
+function renderSettings(st) {
+  $("signedIn").hidden = !st.is_owner;
+  $("signedOut").hidden = st.is_owner;
+  $("loginBtn").textContent = st.owner_set ? "Sign in" : "Create password";
+  $("loginHint").textContent = st.owner_set
+    ? "Sign in with your owner password to use your saved key on this browser."
+    : "First time: choose an owner password (6+ characters). Only someone with it can use or change your saved key.";
+  const g = st.saved_keys.gemini_api_key;
+  $("gemSaved").textContent = g ? `saved (${g})` : "";
+  $("gemKey").placeholder = g ? "Paste a new key to replace the saved one" : "Paste a key from aistudio.google.com/apikey";
+  $("keyBox").hidden = !!g;
+}
+
+async function api(path, body) {
+  const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || r.statusText);
+  return data;
+}
+
+async function settingsAction(fn) {
+  $("setStatus").textContent = "Working…";
+  try { $("setStatus").textContent = (await fn()) || "Saved."; }
+  catch (e) { $("setStatus").textContent = "Error: " + e.message; }
+  await loadVoices();
+}
+
+$("loginBtn").onclick = () => settingsAction(async () => {
+  const d = await api("/api/owner/login", { password: $("pw").value });
+  store.set("ownerToken", d.token); $("pw").value = "";
+  return d.created ? "Password created. You're signed in." : "Signed in.";
+});
+$("saveKeyBtn").onclick = () => settingsAction(async () => {
+  if (!$("gemKey").value.trim()) throw new Error("Paste a key first.");
+  const key = $("gemKey").value.trim();
+  $("setStatus").textContent = "Testing the key with Gemini…";
+  await api("/api/owner/test", { provider: "gemini", api_key: key });  // not saved if this fails
+  await api("/api/owner/settings", { gemini_api_key: key });
+  $("gemKey").value = "";
+  return "Key tested and saved: Gemini answered with audio.";
+});
+$("testKeyBtn").onclick = () => settingsAction(async () => {
+  await api("/api/owner/test", { provider: "gemini" });
+  return "The saved key works.";
+});
+$("removeKeyBtn").onclick = () => settingsAction(async () => {
+  await api("/api/owner/settings", { gemini_api_key: "" });
+  return "Key removed.";
+});
+$("saveDefaultsBtn").onclick = () => settingsAction(async () => {
+  const v = voices[$("voice").value];
+  await api("/api/owner/settings", { defaults: { provider: v.provider, voice: v.voice, style: $("style").value } });
+  return `Default saved: ${v.label}.`;
+});
+$("logoutBtn").onclick = () => settingsAction(async () => { store.set("ownerToken", null); return "Signed out."; });
 
 function showVoice() {
   const v = voices[$("voice").value];
   if (!v) return;
+  store.set("voice", `${v.provider}:${v.voice}`);
   $("styleBox").hidden = v.provider !== "gemini";
   const notes = {
     mms: "Free, no key. Meta MMS model, non-commercial licence. The first run downloads the model, so allow about a minute.",
-    gemini: "Most natural. Needs a free Google AI Studio key (aistudio.google.com/apikey), pasted above.",
+    gemini: "Most natural. Uses your saved key when you're signed in (Settings below), or a one-off key pasted above.",
     google_cloud: "Kolkata (bn-IN) accent. Needs a Google Cloud TTS API key.",
     azure: "Bangladeshi newsreader voice. Needs an Azure Speech key.",
   };
@@ -119,7 +226,7 @@ async function generate() {
   $("status").textContent = `Generating with ${v.label}… long scripts can take a minute.`;
   try {
     const r = await fetch(API + "/api/synthesize", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ script: $("script").value, provider: v.provider, voice: v.voice, style: $("style").value, api_key: $("key").value || null }),
     });
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || r.statusText); }
@@ -134,6 +241,7 @@ async function generate() {
 
 $("normBtn").onclick = normalizeText;
 $("voice").onchange = showVoice;
+$("style").onchange = () => store.set("style", $("style").value);
 $("genBtn").onclick = generate;
 loadVoices().then(normalizeText);
 </script>
