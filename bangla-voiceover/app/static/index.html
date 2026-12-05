@@ -137,9 +137,9 @@
         <button class="back" data-back>← Back</button>
       </div>
       <div class="step" id="stepKey" hidden>
-        <p class="hint">Add one or both keys. Each is tested, then stored on the server and never shown again.</p>
-        <div class="field"><label for="gcKey">Google Cloud Text-to-Speech key <b>(best free allowance: about 50 minutes a day)</b></label><input id="gcKey" type="password" autocomplete="off"></div>
-        <div class="field"><label for="gemKey">Gemini key (small free daily limit)</label><input id="gemKey" type="password" autocomplete="off"></div>
+        <p class="hint">Paste a key. It is tested, then stored on the server and never shown again.</p>
+        <div class="field"><label for="gemKey">Gemini key <b>(free, no card: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">get one here</a>)</b>. Best Bangladeshi voice, about 10 clips a day.</label><input id="gemKey" type="password" autocomplete="off"></div>
+        <div class="field"><label for="gcKey">Google Cloud Text-to-Speech key (optional, needs a billing account; Kolkata accent)</label><input id="gcKey" type="password" autocomplete="off"></div>
         <button id="saveKeyBtn">Save and continue</button>
         <button class="back" id="keyBack">← Back</button>
       </div>
@@ -161,6 +161,7 @@ const $ = (id) => document.getElementById(id);
 const API = window.VOICEOVER_API || "";
 let voices = [], allVoices = [], configured = {}, st = {}, defaultStyle = "";
 let lang = localStorage.getItem("wbv:lang") || "bn";
+const EN_STYLE = "A warm, confident professional voice-over artist. Clear diction, natural pacing, polished documentary narration.";
 const hasKey = () => !!(st.saved_keys && (st.saved_keys.gemini_api_key || st.saved_keys.google_tts_api_key));
 const CHARS_PER_MIN = 650;  // Bangla narration runs about this many characters per minute of audio
 const fmt = (n) => n.toLocaleString("en-US");
@@ -196,7 +197,7 @@ function fillVoices() {
   const want = store.get("voice") || (st.defaults.provider && `${st.defaults.provider}:${st.defaults.voice}`);
   const idx = voices.findIndex(v => `${v.provider}:${v.voice}` === want);
   $("voice").value = idx >= 0 ? idx : bestIndex();
-  $("style").value = store.get("style") || st.defaults.style || defaultStyle;
+  $("style").value = store.get("style") || (lang === "en" ? EN_STYLE : (st.defaults.style || defaultStyle));
   showVoice();
 }
 
@@ -206,6 +207,9 @@ function setLang(l) {
   $("raw").placeholder = l === "en" ? "Type or paste your English script here…" : "এখানে আপনার বাংলা স্ক্রিপ্ট লিখুন বা পেস্ট করুন…";
   $("rawHint").textContent = l === "en" ? "(as written)" : "(যেমন লিখেছেন)";
   $("script").value = ""; $("warnings").innerHTML = "";
+  if ($("style").value === defaultStyle || $("style").value === EN_STYLE || !$("style").value) {
+    $("style").value = l === "en" ? EN_STYLE : defaultStyle; store.set("style", null);
+  }
   fillVoices();
 }
 $("langBn").onclick = () => setLang("bn");
@@ -213,7 +217,7 @@ $("langEn").onclick = () => setLang("en");
 
 function bestIndex() {
   if (!st.is_owner || lang === "en") return 0;
-  for (const p of ["google_cloud", "gemini"]) { const i = voices.findIndex(v => v.provider === p); if (i >= 0) return i; }
+  for (const p of ["gemini", "google_cloud"]) { const i = voices.findIndex(v => v.provider === p); if (i >= 0) return i; }
   return 0;
 }
 

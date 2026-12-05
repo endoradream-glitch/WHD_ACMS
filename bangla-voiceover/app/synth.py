@@ -107,7 +107,7 @@ def _api_message(r: httpx.Response) -> str:
     """The human-readable part of a Google API error."""
     if r.status_code == 429:
         return ("free quota used up for now. Gemini's daily allowance resets at midnight "
-                "Pacific time (2 PM in Bangladesh). Switch to a Google Chirp 3 HD voice or wait.")
+                "Pacific time (2 PM in Bangladesh). Switch to a free voice or wait.")
     try:
         data = r.json()
         data = data[0] if isinstance(data, list) else data
